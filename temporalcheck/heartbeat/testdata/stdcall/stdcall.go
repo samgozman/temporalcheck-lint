@@ -17,6 +17,7 @@ import (
 
 type FetchActivities struct {
 	handler slog.Handler
+	stop    func()
 }
 
 // Fetch only talks HTTP: nothing it hands the client can heartbeat.
@@ -39,6 +40,12 @@ func (a *FetchActivities) Forward(ctx context.Context) error { // want Forward:"
 	return nil
 }
 
+// Order hands an injected func to the library, which calls it once ctx is done.
+func (a *FetchActivities) Order(ctx context.Context, ids []int) error { // want Order:"may heartbeat"
+	defer context.AfterFunc(ctx, a.stop)()
+	return nil
+}
+
 func fetch(ctx workflow.Context) error {
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout: time.Hour,
@@ -47,5 +54,6 @@ func fetch(ctx workflow.Context) error {
 	a := &FetchActivities{}
 	workflow.ExecuteActivity(ctx, a.Fetch, "https://example.com") // want `activity "Fetch" never calls activity.RecordHeartbeat`
 	workflow.ExecuteActivity(ctx, a.Forward)
+	workflow.ExecuteActivity(ctx, a.Order, []int{2, 1})
 	return nil
 }
