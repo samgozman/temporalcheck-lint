@@ -9,14 +9,17 @@ import (
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/continueasnew"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/execargs"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/futureget"
+	"github.com/samgozman/temporalcheck-lint/temporalcheck/heartbeat"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/lossynumber"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/nonserializable"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/optionscontext"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/optionsdiscard"
+	"github.com/samgozman/temporalcheck-lint/temporalcheck/registration"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/searchattribute"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/sensitiveargs"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/stringtarget"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/workeroptions"
+	"github.com/samgozman/temporalcheck-lint/temporalcheck/workflowid"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/workflowlogger"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/workflowstate"
 )
@@ -42,6 +45,9 @@ type Settings struct {
 	WorkflowState   WorkflowStateSettings   `json:"workflowstate"`
 	WorkflowLogger  WorkflowLoggerSettings  `json:"workflowlogger"`
 	SearchAttribute SearchAttributeSettings `json:"searchattribute"`
+	Registration    RegistrationSettings    `json:"registration"`
+	WorkflowID      WorkflowIDSettings      `json:"workflowid"`
+	Heartbeat       HeartbeatSettings       `json:"heartbeat"`
 }
 
 // ExecargsSettings configures the execargs analyzer.
@@ -128,6 +134,23 @@ type SearchAttributeSettings struct {
 	Attributes *map[string]string `json:"attributes"`
 }
 
+// RegistrationSettings configures the registration analyzer.
+type RegistrationSettings struct {
+	Disabled        *bool `json:"disabled"`
+	RequireComplete *bool `json:"require-complete"` // flag executions the worker never registers
+}
+
+// WorkflowIDSettings configures the workflowid analyzer.
+type WorkflowIDSettings struct {
+	Enabled *bool     `json:"enabled"`  // master switch (default false)
+	AllowIn *[]string `json:"allow-in"` // function-name regexps where a fresh ID is intended
+}
+
+// HeartbeatSettings configures the heartbeat analyzer.
+type HeartbeatSettings struct {
+	Enabled *bool `json:"enabled"` // master switch (default false)
+}
+
 type plugin struct {
 	settings Settings
 }
@@ -208,8 +231,19 @@ func (p *plugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
 			Enabled:    deref(s.SearchAttribute.Enabled, false),
 			Attributes: deref(s.SearchAttribute.Attributes, map[string]string(nil)),
 		}),
-		// Future Temporal analyzers (e.g. registration coverage, retry-policy
-		// sanity, non-determinism heuristics) plug in here.
+		registration.NewAnalyzer(registration.Settings{
+			Disabled:        deref(s.Registration.Disabled, false),
+			RequireComplete: deref(s.Registration.RequireComplete, false),
+		}),
+		workflowid.NewAnalyzer(workflowid.Settings{
+			Enabled: deref(s.WorkflowID.Enabled, false),
+			AllowIn: deref(s.WorkflowID.AllowIn, []string(nil)),
+		}),
+		heartbeat.NewAnalyzer(heartbeat.Settings{
+			Enabled: deref(s.Heartbeat.Enabled, false),
+		}),
+		// Future Temporal analyzers (e.g. retry-policy sanity, non-determinism
+		// heuristics) plug in here.
 	}, nil
 }
 

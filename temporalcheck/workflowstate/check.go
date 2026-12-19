@@ -43,7 +43,7 @@ func (c *checker) checkTarget(pass *analysis.Pass, nolint nolint.Info, stmt ast.
 	// Honor //nolint ourselves so suppression works the same way in
 	// standalone/analysistest runs, not only under golangci-lint. Checked after
 	// confirming a real mutation, so unrelated statements cost nothing.
-	if nolint.Suppresses(pass.Fset, stmt) {
+	if nolint.SuppressesAt(pass.Fset, target.Pos()) {
 		return
 	}
 	pass.Reportf(target.Pos(),

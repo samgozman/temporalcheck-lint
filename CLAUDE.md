@@ -5,10 +5,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 A [golangci-lint](https://golangci-lint.run) module plugin that statically checks
-[Temporal](https://temporal.io) Go SDK code. It ships 14 analyzers — `execargs`
+[Temporal](https://temporal.io) Go SDK code. It ships 17 analyzers — `execargs`
 (the template) plus `stringtarget`, `optionsdiscard`, `activitytimeout`, `futureget`,
 `lossynumber`, `nonserializable`, `continueasnew`, `sensitiveargs`, `optionscontext`,
-`workeroptions`, `workflowstate`, `workflowlogger`, and `searchattribute` — each a sibling package under
+`workeroptions`, `workflowstate`, `workflowlogger`, `searchattribute`,
+`registration`, `workflowid`, and `heartbeat` — each a sibling package under
 `temporalcheck/`, all registered through the same plugin. Read `README.md` for the
 user-facing behaviour (which checks are on by default vs opt-in, and their settings)
 and `CONTRIBUTING.md` for the contributor workflow — this file is for working *on* the
@@ -57,6 +58,8 @@ cross-cutting infrastructure factored into shared `internal/` packages:
     `IsReceiver`, `Deref`, `SkipCount`) that recognize the SDK.
   - `workflowscope/` — locating workflow definitions (`IsWorkflowFunc`, `FuncBody`,
     `Walk`), used by the determinism checks (workflowlogger, workflowstate).
+  - `ctxflow/` — the options-to-context flow (`Walk`): which activity or child
+    options are in force at each `Execute*` call, used by optionscontext and heartbeat.
   - `sdkstub/` — the single shared SDK stub module the fixtures resolve to (below).
 
 Settings use a per-analyzer nested block (`settings.execargs.*`) so analyzers added
@@ -102,6 +105,12 @@ any analyzer that matches an option **type** (not a function):
 
 ## `execargs` is the template for new analyzers
 
+Use the `new-analyzer` skill (`.claude/skills/new-analyzer/SKILL.md`) to add one:
+it covers the package, the SDK stub and conformance, plugin wiring, fixtures,
+facts, and every doc that lists analyzers. New analyzers follow the layout of
+[golangci-plugin-template](https://github.com/samgozman/golangci-plugin-template);
+don't restructure this repo to match it.
+
 When adding a Temporal check, mirror this structure: a sibling package next to
 `execargs/` exposing `NewAnalyzer(Settings) *analysis.Analyzer`, appended to
 `BuildAnalyzers` with its own `*bool` settings on the `Settings` struct in
@@ -110,7 +119,8 @@ When adding a Temporal check, mirror this structure: a sibling package next to
 Each analyzer owns its **domain logic**, but anything genuinely shared lives in the
 `internal/` packages rather than being copied — `//nolint` suppression
 (`internal/nolint`), SDK recognition (`internal/temporalsdk`), workflow discovery
-(`internal/workflowscope`), and the test stub (`internal/sdkstub`). Reach for those
+(`internal/workflowscope`), options-to-context flow (`internal/ctxflow`), and the
+test stub (`internal/sdkstub`). Reach for those
 first; only add a new shared helper when two analyzers would otherwise duplicate it.
 
 Within the package, follow the same separation of concerns:

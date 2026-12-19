@@ -45,6 +45,11 @@ func setup(env *testsuite.TestWorkflowEnvironment) {
 	// A //nolint directive naming the plugin suppresses the same wrong-arity report.
 	env.OnActivity(a.Greet, nil) //nolint:temporalcheck
 
+	// The report sits at the opening paren: a directive on the receiver's line
+	// of a chained call doesn't reach it, as in golangci-lint.
+	env. //nolint:temporalcheck
+		OnActivity(a.Greet, nil) // want `OnActivity: mock for activity "Greet" expects 2 arguments`
+
 	// Skipped: a string-named target (stringtarget's job), a spread call, and a
 	// variadic target are all out of scope, so none of these is flagged.
 	env.OnActivity("Greet", nil, nil)

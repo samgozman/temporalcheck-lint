@@ -23,6 +23,16 @@ func Workflow(ctx workflow.Context) error {
 	return nil
 }
 
+// ChildField: setting the child workflow ID after the child options still
+// leaves the context without activity options.
+func ChildField(ctx workflow.Context) error {
+	var cwo workflow.ChildWorkflowOptions
+	ctx = workflow.WithChildOptions(ctx, cwo)
+	ctx = workflow.WithWorkflowID(ctx, "renewal")
+	workflow.ExecuteActivity(ctx, greet) // want `ExecuteActivity: this ctx is configured with WithChildOptions, not WithActivityOptions`
+	return nil
+}
+
 // ViceVersa: activity options applied, child-workflow call.
 func ViceVersa(ctx workflow.Context) error {
 	var ao workflow.ActivityOptions

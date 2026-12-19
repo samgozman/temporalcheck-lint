@@ -8,7 +8,10 @@
 // declaration would pass here yet match nothing against the real SDK.
 package internal
 
-import "time"
+import (
+	"errors"
+	"time"
+)
 
 // Context is the workflow context, the first parameter that marks a function as a
 // workflow definition. The unexported method keeps it un-implementable from
@@ -30,12 +33,30 @@ type ActivityOptions struct {
 	RetryPolicy            *RetryPolicy
 }
 
+// defaultActivityOptions stands in for the SDK's own option handling, which
+// builds ActivityOptions with a TaskQueue internally. The registration
+// analyzer must not read that as the user routing activities to another queue.
+func defaultActivityOptions(queue string) ActivityOptions {
+	return ActivityOptions{TaskQueue: queue}
+}
+
+var _ = defaultActivityOptions
+
 // LocalActivityOptions mirrors the SDK struct; like ActivityOptions it requires
 // one of the two timeouts.
 type LocalActivityOptions struct {
 	ScheduleToCloseTimeout time.Duration
 	StartToCloseTimeout    time.Duration
 	RetryPolicy            *RetryPolicy
+}
+
+// ChildWorkflowOptions mirrors the SDK struct, re-exported as
+// workflow.ChildWorkflowOptions. The registration analyzer reads TaskQueue and
+// Namespace: a child on another task queue or namespace runs on another worker.
+type ChildWorkflowOptions struct {
+	Namespace  string
+	WorkflowID string
+	TaskQueue  string
 }
 
 // WorkerOptions mirrors the SDK struct, re-exported from the worker package as
@@ -129,3 +150,40 @@ func (e *TestWorkflowEnvironment) OnActivity(activity any, args ...any) *MockCal
 func (e *TestWorkflowEnvironment) OnWorkflow(workflow any, args ...any) *MockCallWrapper {
 	return &MockCallWrapper{}
 }
+
+// RegisterActivityOptions mirrors the SDK struct, re-exported as
+// activity.RegisterOptions. Name is the registered name for a function and a
+// prefix for each method of a registered struct; DisableAlreadyRegisteredCheck
+// turns the duplicate-registration panic off. The registration analyzer reads
+// all three.
+type RegisterActivityOptions struct {
+	Name                          string
+	DisableAlreadyRegisteredCheck bool
+	SkipInvalidStructFunctions    bool
+}
+
+// RegisterWorkflowOptions mirrors the SDK struct, re-exported as
+// workflow.RegisterOptions.
+type RegisterWorkflowOptions struct {
+	Name                          string
+	DisableAlreadyRegisteredCheck bool
+}
+
+// DynamicRegisterActivityOptions / DynamicRegisterWorkflowOptions mirror the
+// SDK structs taken by the RegisterDynamic* methods. A dynamic registration
+// handles any name, so the registration analyzer treats it as covering every
+// execution of that kind.
+type (
+	DynamicRegisterActivityOptions struct{}
+	DynamicRegisterWorkflowOptions struct{}
+)
+
+// ActivityInfo mirrors the SDK struct, re-exported as activity.Info. The
+// heartbeat analyzer reads TaskToken.
+type ActivityInfo struct {
+	TaskToken []byte
+}
+
+// ErrActivityResultPending mirrors the SDK error re-exported as
+// activity.ErrResultPending.
+var ErrActivityResultPending = errors.New("not error: do not autocomplete")

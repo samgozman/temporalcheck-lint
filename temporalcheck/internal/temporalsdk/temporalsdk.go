@@ -6,7 +6,9 @@ import "go/types"
 
 // SDK (and stdlib context) import paths the analyzers match against.
 const (
-	WorkflowPkg  = "go.temporal.io/sdk/workflow"
+	// SDKModule is the SDK's module path; every SDK package sits under it.
+	SDKModule   = "go.temporal.io/sdk"
+	WorkflowPkg = "go.temporal.io/sdk/workflow"
 	// InternalPkg is where the SDK declares its types. workflow.Context is published as
 	// `type Context = internal.Context`, so depending on gotypesalias mode the resolved
 	// type may surface here; matchers must accept both.
@@ -14,8 +16,9 @@ const (
 	ClientPkg    = "go.temporal.io/sdk/client"
 	ConverterPkg = "go.temporal.io/sdk/converter"
 	WorkerPkg    = "go.temporal.io/sdk/worker"
+	ActivityPkg  = "go.temporal.io/sdk/activity"
 	// ContextPkg is the stdlib context; activities take context.Context, not workflow.Context.
-	ContextPkg   = "context"
+	ContextPkg = "context"
 )
 
 // Named reports whether t is the named type pkgPath.name (defined type or alias).

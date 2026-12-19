@@ -30,6 +30,18 @@ func Correct(ctx workflow.Context) error {
 	return nil
 }
 
+// FieldHelpers: setting one field of the child options keeps the activity
+// options and counts as child options; on a parameter context it decides nothing.
+func FieldHelpers(ctx workflow.Context) error {
+	var ao workflow.ActivityOptions
+	c := workflow.WithActivityOptions(ctx, ao)
+	c = workflow.WithWorkflowID(c, "renewal")
+	workflow.ExecuteActivity(c, greet)
+	workflow.ExecuteChildWorkflow(c, childWf)
+	workflow.ExecuteActivity(workflow.WithWorkflowID(ctx, "renewal"), greet)
+	return nil
+}
+
 // Unconfigured: a bare parameter, no With*Options applied in sight -- absence,
 // never a contradiction. The caller may have configured it.
 func Unconfigured(ctx workflow.Context) error {

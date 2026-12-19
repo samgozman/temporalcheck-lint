@@ -27,6 +27,10 @@ workflow.go:48  activity "Stream" parameter 1 has type chan int; DataConverter c
 workflow.go:54  NewContinueAsNewError: the continue-as-new error is discarded (continue-as-new)
 workflow.go:60  ExecuteActivity: this ctx is configured with WithChildOptions, not WithActivityOptions (options-context)
 worker.go:14   worker.Options: MaxConcurrentWorkflowTaskPollers must not be 1 -- the worker panics on start (worker-panic)
+main.go:31     RegisterActivity: activity "Charge" is already registered on worker "w" by acts.Charge at cmd/main.go:24; the SDK panics at startup (duplicate)
+main.go:35     RegisterWorkflow: workflow "Renewal" executes activity "Refund" (renewals/renewals.go:33) that is not registered on worker "w"; every execution fails with ActivityNotRegisteredError (require-complete)
+handler.go:14  StartWorkflowOptions.ID is built from uuid.NewString (through id), so a retried start never deduplicates; derive the ID from the request (workflow-id)
+workflow.go:88  activity "Charge" never calls activity.RecordHeartbeat, so the HeartbeatTimeout set at workflow.go:84 can't work as intended; heartbeat from the activity or drop the timeout (heartbeat)
 workflow.go:70  mutates package-level variable counter from workflow code (global-mutation)
 workflow.go:76  logging via log in workflow code double-logs on every replay (workflow-logger)
 ```
@@ -34,7 +38,8 @@ workflow.go:76  logging via log in workflow code double-logs on every replay (wo
 ## Analyzers
 
 Most analyzers are on by default and fire only on a concrete mistake, so they're
-safe to run as-is. Three are opt-in because they're heuristic or stylistic.
+safe to run as-is. Six are opt-in because they're heuristic, stylistic, or depend on intent the code
+doesn't state.
 
 Several analyzers also carry their own settings that dial up how strictly they run —
 for example, should `execargs` flag passing `[]*T` where `[]T` is expected (which the
@@ -80,6 +85,10 @@ is clean (see the [full configuration reference](#install) and each analyzer's R
 - **[`workflowstate`](temporalcheck/workflowstate)** — flags mutation of a
   package-level variable from workflow code: shared state that breaks replay determinism
   and races across workflow executions.
+- **[`registration`](temporalcheck/registration)** — flags an activity or workflow
+  registered twice on the same worker, which panics the worker at startup. It keys on
+  the name the SDK registers, so `a.Charge` and `b.Charge` collide, and so do a struct
+  and one of its methods. It follows helpers that take the worker, across packages.
 
 ### Off by default (opt in)
 
@@ -97,6 +106,26 @@ is clean (see the [full configuration reference](#install) and each analyzer's R
   their target by its registered string instead of a function reference, which can't be
   checked statically and blinds `execargs`. Off by default; opt in to be nudged toward a
   checkable function reference.
+- **[`registration`](temporalcheck/registration) `require-complete`** — flags a
+  registered workflow that executes an activity or child workflow its worker never
+  registers, so every run fails with `ActivityNotRegisteredError` while tests (whose
+  environment registers activities itself) stay green. It follows workflows into the
+  helpers they call, across packages, and offers a `--fix` that adds the missing
+  `RegisterActivity` line. Off by default because it needs the whole program in view;
+  don't run it filtered to new lines (see its README).
+- **[`workflowid`](temporalcheck/workflowid)** — flags a `client.StartWorkflowOptions.ID`
+  or `workflow.ChildWorkflowOptions.WorkflowID` built from a random or time-based uuid or `time.Now`
+  (directly, through `.String()`/`fmt.Sprintf`/concatenation, or a local assigned once).
+  Temporal deduplicates starts by workflow ID, so a retried start with such an ID runs
+  the same work twice, and a child ID like that fails the parent's replay. Off by
+  default because some starts want a fresh run every time; `allow-in` names the
+  functions where that is intended.
+- **[`heartbeat`](temporalcheck/heartbeat)** — flags a `workflow.ExecuteActivity` whose
+  options set `HeartbeatTimeout` when the activity never calls `activity.RecordHeartbeat`,
+  directly or through what it calls (across packages, through facts): the timeout then
+  kills healthy long runs or never helps. Off by default because a heartbeat can come
+  from where the code doesn't show it (a worker interceptor, an injected progress
+  reporter) and one options struct is often shared by quick and long activities.
 - **[`searchattribute`](temporalcheck/searchattribute)** — flags an *exported* workflow
   whose params struct carries a configured field (e.g. `UserID`) but whose body never
   upserts the mapped search attribute. You supply a field-alias → attribute map, so it
@@ -129,6 +158,10 @@ correctness. In particular:
   workflow that delegates to `helper(ctx)` where `helper` logs or mutates a package
   variable is not flagged. Keep determinism-sensitive logic in the workflow function,
   or review helpers it calls by hand.
+- **Cross-package checks need a whole-tree run.** `registration`'s `require-complete`
+  reports at the worker's unchanged `RegisterWorkflow` line when a workflow package
+  changes, so `--new-from-rev`/`--new-from-patch`/`new: true` hide it; a merge
+  duplicate only exists in the merged result. Lint the default branch in full.
 - **Dot-imported SDK calls are out of scope.** Every analyzer matches `pkg.Func(...)`
   selector calls; if you `import . "go.temporal.io/sdk/workflow"` and call
   `ExecuteActivity(...)` bare, nothing is flagged. Import the SDK normally (the
@@ -147,7 +180,7 @@ Module plugins are compiled into golangci-lint itself; see the [Module Plugin Sy
    plugins:
      - module: github.com/samgozman/temporalcheck-lint
        import: github.com/samgozman/temporalcheck-lint/temporalcheck
-       version: v0.1.0
+       version: v0.3.0
    ```
 
 2. Build the custom binary:
@@ -227,6 +260,15 @@ linters:
             require-options: true        # also flag worker.New with no concurrency limits set (default false)
           workflowstate:
             disabled: false              # flag mutation of package-level vars from workflow code
+          registration:
+            disabled: false              # flag an activity/workflow registered twice on one worker
+            require-complete: true       # also flag a registered workflow executing something the worker never registers (default false)
+          workflowid:
+            enabled: true                # flag workflow IDs built from a random uuid or time.Now, which defeat start deduplication (default false)
+            allow-in:                    # regexps on the enclosing function name ("Func" or "Type.Method") where a fresh ID is intended
+              - ^Scheduler\.Tick$
+          heartbeat:
+            enabled: true                # flag a HeartbeatTimeout on an activity that never heartbeats (default false)
           sensitiveargs:
             enabled: true                # flag params/fields whose name looks sensitive (PII/secrets) (default false)
             pattern: "(?i)cvv|pan|card.?number|password|secret|ssn|token"  # names matched (unanchored)
@@ -281,6 +323,21 @@ package worker
 
 A directive naming only other linters (`//nolint:gocritic`) does not suppress this plugin. To disable an analyzer project-wide, use its `disabled` setting.
 
+A directive covers the same lines it does for any golangci-lint linter:
+
+- **At the end of a line**, it covers that line only. In a call that spans lines, put it on the line the diagnostic points at (usually the call's first line). One on an argument line or after the closing paren does not silence the rest of the call.
+- **Alone on the line above** a statement or declaration, at the same indentation, it covers the whole statement or declaration, every line of it.
+- **Before the package clause**, it covers the file.
+
+```go
+// Covers the whole multi-line call:
+//nolint:temporalcheck // legacy signature, fixed in the next release
+_ = workflow.ExecuteActivity(ctx,
+	a.Transfer,
+	"id",
+)
+```
+
 ## Running in CI
 
 CI is the same steps as local use: install upstream golangci-lint, build the
@@ -306,7 +363,16 @@ Keep the golangci-lint version pinned the same in `.custom-gcl.yml` and your CI.
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). New analyzers follow the layout of
+[golangci-plugin-template](https://github.com/samgozman/golangci-plugin-template):
+one package per check, wired through a single `plugin.go`, with `analysistest`
+fixtures per scenario.
+
+## See also
+
+- [golangci-plugin-template](https://github.com/samgozman/golangci-plugin-template) — a
+  starter for golangci-lint module plugins, with the same layout and a
+  `new-analyzer` skill for Claude Code.
 
 ## License
 

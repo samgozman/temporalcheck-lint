@@ -121,6 +121,28 @@ linters:
             # The idiomatic capture-and-mutate of a local from a workflow.Go/Await/
             # Selector closure is not flagged. On by default; set true to turn it off.
             disabled: false
+          registration:
+            # Flag an activity or workflow registered twice on the same worker,
+            # which panics the worker at startup. Keyed on the name the SDK
+            # registers, so two receivers' Charge methods collide, and so do a
+            # struct and one of its methods. On by default; set true to turn it off.
+            disabled: false
+            # Also flag a registered workflow that executes an activity or child
+            # workflow its worker never registers (every run fails with
+            # ActivityNotRegisteredError). Needs a whole-tree run: a finding sits
+            # on the worker's unchanged RegisterWorkflow line (default false).
+            require-complete: true
+          workflowid:
+            # Flag a StartWorkflowOptions.ID or ChildWorkflowOptions.WorkflowID
+            # built from uuid.New*/time.Now: Temporal deduplicates starts by ID,
+            # so a retried start would run twice. Off by default because some
+            # starts want a fresh run; allow-in lists the functions where they do.
+            enabled: true
+          heartbeat:
+            # Flag an ExecuteActivity whose options set HeartbeatTimeout when the
+            # activity never calls activity.RecordHeartbeat. Off by default: a
+            # worker interceptor or an injected reporter can heartbeat out of view.
+            enabled: true
           workflowlogger:
             # Flag stdlib (log, log/slog, fmt.Print*) and zerolog logging calls from
             # workflow code: they re-emit on every replay and are not replay-aware,

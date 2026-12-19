@@ -5,6 +5,86 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.3.0] - 2026-12-19
+
+### Added
+
+- `registration` analyzer (on by default): flags an activity or workflow registered
+  twice on the same worker, which makes the SDK panic at startup. Registrations are
+  keyed on the name the SDK registers, not Go identity: a function or method registers
+  its bare name (so two receiver types' `Charge` methods collide), a pointer to a
+  struct registers each exported activity method (so a struct overlaps any of its
+  method values), and `RegisterOptions.Name` renames a function or prefixes a struct's
+  methods. Activities and workflows are separate registries. Registrations made by a
+  helper that takes a `worker.Worker`/`worker.Registry` count against the caller's
+  worker, across packages, through analysis facts. False-positive guards: a
+  registration is only compared with earlier ones in the same or an enclosing block
+  (sibling `if`/`else` and `switch` arms never are), `DisableAlreadyRegisteredCheck`
+  is honored, and unresolvable targets or options, field-held workers and variables
+  assigned more than one worker are skipped.
+- `registration` `require-complete` setting (opt-in): flags a registered workflow that
+  executes an activity or child workflow its worker never registers, which fails every
+  run with `ActivityNotRegisteredError` while the test environment stays green. What a
+  workflow executes is closed over the functions it calls, across packages, through
+  analysis facts, and matched by the name the SDK looks up. One diagnostic per
+  `RegisterWorkflow` lists every missing target with the line that executes it, and a
+  suggested fix registers each one next to a registered sibling (same receiver type or
+  same package qualifier). False-positive guards: executions routed to another task
+  queue or namespace are skipped (inline, or whenever the package or an import sets
+  `TaskQueue`, a child's `Namespace`, or calls `workflow.WithTaskQueue`/
+  `WithWorkflowTaskQueue`; the SDK's own packages don't count), local activities given as a
+  function are ignored, and a worker whose registrations aren't all in view (dynamic,
+  unresolvable, escaping, not made by `worker.New`) is skipped for that kind.
+- `workflowid` analyzer (opt-in): flags a `client.StartWorkflowOptions.ID` or
+  `workflow.ChildWorkflowOptions.WorkflowID` built from `uuid.New`/`NewString`/
+  `NewRandom`/`NewUUID`/`NewV6`/`NewV7` (also inside `uuid.Must`) or `time.Now`, and `workflow.Now` for a
+  start ID: directly, through a method, `fmt`/`strconv`/input-keeping `strings`
+  functions, a conversion, concatenation, or a local assigned once. Temporal
+  deduplicates starts by ID, so a retried start runs the same work twice; a child ID
+  like that differs on replay and fails the parent with a non-determinism error. Keyed
+  literals and field assignments are both checked, also through embedding. False-positive
+  guards: off by default; `allow-in` regexps silence whole functions for fan-outs that
+  want a fresh run; `_test.go` files are skipped; in a start ID, a coarse calendar
+  field (`Year`, `Month`, `Day`, `Hour`...) is a deliberate bucket and stops the walk; `workflow.Now`
+  is replay-safe and not reported for child IDs; parameters, fields, package variables,
+  reassigned or address-taken locals and function results are not followed.
+- `heartbeat` analyzer (opt-in): flags a `workflow.ExecuteActivity` whose activity
+  options set a non-zero `HeartbeatTimeout` when the executed activity never calls
+  `activity.RecordHeartbeat`, directly or through the functions it calls, in its own
+  package or others (analysis facts). The options are read through the
+  options-to-context flow `optionscontext` tracks, now shared as `internal/ctxflow`.
+  False-positive guards: anything the activity hands a context, func or interface
+  value that can't be followed counts as "may heartbeat" (a standard-library callee
+  only for a func or non-empty interface handed to it directly); asynchronous completion
+  (`ErrResultPending`, a task token) is skipped; a timeout read from a parameter, or
+  not shorter than the close timeout, is skipped.
+
+### Changed
+
+- `optionscontext`: a context reassigned anywhere in a loop body, or between a label
+  and a `goto` to it, is now unknown throughout that span, since a later iteration
+  sees the new value. An `ExecuteActivity` on it before the reassignment is no longer
+  reported (it could be a false positive on later iterations).
+- `optionscontext`: the SDK's single-field helpers (`workflow.WithWorkflowID`,
+  `workflow.WithTaskQueue`, …) on a context it already tracks keep the options
+  already there instead of making the context unknown, so a child-options context
+  passed through `WithWorkflowID` to `ExecuteActivity` is now reported.
+
+### Fixed
+
+- `//nolint:temporalcheck` now covers the same lines as golangci-lint's own handling of
+  a directive: its own line, or, alone on the line above a statement or declaration at
+  the same indentation, all of that node. Before, a directive on any line a call spanned
+  (an argument line, the closing paren) silenced every diagnostic for the whole call,
+  and a directive on a call's first line also silenced diagnostics reported on a later
+  line (`execargs` type mismatches, and the target checks of `stringtarget`,
+  `lossynumber`, `nonserializable` and `sensitiveargs`). Because the analyzers suppress before golangci-lint sees a
+  diagnostic, those findings were lost even though golangci-lint would have kept them.
+  A directive placed after a multi-line call's closing paren no longer silences it; move
+  it to the call's first line or to its own line above the statement.
+
 ## [0.2.0] - 2026-08-17
 
 ### Added

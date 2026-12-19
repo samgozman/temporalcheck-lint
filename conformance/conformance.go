@@ -6,7 +6,11 @@ package conformance
 
 import (
 	"context"
+	"time"
 
+	"github.com/google/uuid"
+
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"
@@ -125,4 +129,82 @@ var (
 	_ = worker.Options{}.MaxConcurrentActivityTaskPollers
 	_ = worker.Options{}.MaxConcurrentWorkflowTaskPollers
 	_ = worker.Options{}.MaxConcurrentLocalActivityExecutionSize
+)
+
+// registration reads each Register* call as (target[, options]) on a value whose
+// method resolves to worker.ActivityRegistry / worker.WorkflowRegistry, and the
+// Name and DisableAlreadyRegisteredCheck fields of the two options structs
+// (aliases of internal types). These references stop compiling if the real SDK
+// moves the methods off those interfaces, changes their shape, or renames a
+// field -- the cue to update the stub and the analyzer's method table.
+var (
+	_ func(worker.ActivityRegistry, interface{})                                  = worker.ActivityRegistry.RegisterActivity
+	_ func(worker.ActivityRegistry, interface{}, activity.RegisterOptions)        = worker.ActivityRegistry.RegisterActivityWithOptions
+	_ func(worker.ActivityRegistry, interface{}, activity.DynamicRegisterOptions) = worker.ActivityRegistry.RegisterDynamicActivity
+	_ func(worker.WorkflowRegistry, interface{})                                  = worker.WorkflowRegistry.RegisterWorkflow
+	_ func(worker.WorkflowRegistry, interface{}, workflow.RegisterOptions)        = worker.WorkflowRegistry.RegisterWorkflowWithOptions
+	_ func(worker.WorkflowRegistry, interface{}, workflow.DynamicRegisterOptions) = worker.WorkflowRegistry.RegisterDynamicWorkflow
+
+	_ worker.Registry = worker.Worker(nil)
+
+	_ = activity.RegisterOptions{}.Name
+	_ = activity.RegisterOptions{}.DisableAlreadyRegisteredCheck
+	_ = activity.RegisterOptions{}.SkipInvalidStructFunctions
+	_ = workflow.RegisterOptions{}.Name
+	_ = workflow.RegisterOptions{}.DisableAlreadyRegisteredCheck
+)
+
+// registration's require-complete check reads TaskQueue off the activity and
+// child-workflow options, a child's Namespace, and the WithTaskQueue and
+// WithWorkflowTaskQueue helpers (an execution on another queue runs on another
+// worker), and resolves each Execute* target to the name the worker must have
+// registered. These references stop compiling if the real SDK renames or drops
+// any of them.
+var (
+	_                                                 = workflow.ActivityOptions{}.TaskQueue
+	_                                                 = workflow.ChildWorkflowOptions{}.TaskQueue
+	_                                                 = workflow.ChildWorkflowOptions{}.Namespace
+	_                                                 = workflow.ChildWorkflowOptions{}.WorkflowID
+	_ func(workflow.Context, string) workflow.Context = workflow.WithTaskQueue
+	_ func(workflow.Context, string) workflow.Context = workflow.WithWorkflowTaskQueue
+)
+
+// ctxflow keeps the options already on a context through the SDK's
+// single-field helpers, so heartbeat still sees the HeartbeatTimeout after one.
+var (
+	_ func(workflow.Context, string) workflow.Context        = workflow.WithWorkflowID
+	_ func(workflow.Context, time.Duration) workflow.Context = workflow.WithHeartbeatTimeout
+)
+
+// workflowid reads the ID field of the start options and the WorkflowID field of
+// the child options (aliases of internal types), and treats workflow.Now and the
+// random uuid constructors as sources that change on every call. These
+// references stop compiling if the real SDK renames or drops either field or
+// changes Now, or if github.com/google/uuid (an SDK dependency, stubbed in
+// internal/uuidstub) changes a constructor's shape.
+var (
+	_                                  = client.StartWorkflowOptions{}.ID
+	_                                  = workflow.ChildWorkflowOptions{}.WorkflowID
+	_ func(workflow.Context) time.Time = workflow.Now
+	_ func() uuid.UUID                 = uuid.New
+	_ func() string                    = uuid.NewString
+	_ func() (uuid.UUID, error)        = uuid.NewRandom
+	_ func() (uuid.UUID, error)        = uuid.NewV7
+	_ func() (uuid.UUID, error)        = uuid.NewUUID
+	_ func() (uuid.UUID, error)        = uuid.NewV6
+	_ func(uuid.UUID, error) uuid.UUID = uuid.Must
+	_ func(uuid.UUID) string           = uuid.UUID.String
+)
+
+// heartbeat reads HeartbeatTimeout (and the close timeouts it is compared with)
+// off the activity options, and looks for activity.RecordHeartbeat in the
+// executed activity's body, and treats asynchronous completion
+// (ErrResultPending, Info.TaskToken) as "may heartbeat". These references stop
+// compiling if the real SDK renames any of them or changes their shape.
+var (
+	_                                       = workflow.ActivityOptions{}.HeartbeatTimeout
+	_ func(context.Context, ...interface{}) = activity.RecordHeartbeat
+	_ error                                 = activity.ErrResultPending
+	_ []byte                                = activity.Info{}.TaskToken
+	_ func(context.Context) activity.Info   = activity.GetInfo
 )

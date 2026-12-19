@@ -84,30 +84,99 @@ func multi(
 	}
 }
 
-func TestSuppressesNodeSpanningLines(t *testing.T) {
-	// A directive on the closing line of a multi-line call suppresses it.
+// TestSuppressesLines pins golangci-lint's own rule, measured against
+// golangci-lint v2.12.2: a directive covers its line, and a directive alone on
+// the line above a node starting in the same column covers that node. A
+// directive inside a multi-line call (an argument line, the closing line)
+// covers that line only, never the call around it.
+func TestSuppressesLines(t *testing.T) {
 	const src = `package p
 
-func f() {
-	g(
-		1,
+func argLine() {
+	outer(
+		1, //nolint:temporalcheck // meant for the argument
 		2,
-	) //nolint
+	)
+}
+
+func closingLine() {
+	outer(
+		1,
+	) //nolint:temporalcheck
+}
+
+func firstLine() {
+	outer( //nolint:temporalcheck
+		1,
+	)
+}
+
+func lineAbove() {
+	//nolint:temporalcheck // covers the statement below
+	outer(
+		1,
+	)
+	after()
+}
+
+//nolint:temporalcheck // covers the whole declaration
+func wholeDecl() {
+	outer(1)
+}
+
+func nested() {
+	outer(
+		inner(3), //nolint:temporalcheck // meant for the inner call
+	)
+}
+
+func indented() {
+		//nolint:temporalcheck // a different column covers only its own line
+	outer(1)
 }
 `
 	fset, file := parseFile(t, src)
 	info := Collect(fset, file)
 
-	var call ast.Node
+	calls := map[string][]*ast.CallExpr{}
 	ast.Inspect(file, func(n ast.Node) bool {
-		if c, ok := n.(*ast.CallExpr); ok {
-			call = c
+		if fd, ok := n.(*ast.FuncDecl); ok {
+			ast.Inspect(fd.Body, func(m ast.Node) bool {
+				if c, ok := m.(*ast.CallExpr); ok {
+					calls[fd.Name.Name] = append(calls[fd.Name.Name], c)
+				}
+				return true
+			})
 		}
 		return true
 	})
 
-	if !info.Suppresses(fset, call) {
-		t.Error("multi-line call should be suppressed by //nolint on its closing line")
+	tests := []struct {
+		fn   string
+		idx  int
+		want bool
+	}{
+		{"argLine", 0, false},
+		{"closingLine", 0, false},
+		{"firstLine", 0, true},
+		{"lineAbove", 0, true},
+		{"lineAbove", 1, false},
+		{"wholeDecl", 0, true},
+		{"nested", 0, false},
+		{"nested", 1, true},
+		{"indented", 0, false},
+	}
+	for _, tt := range tests {
+		call := calls[tt.fn][tt.idx]
+		if got := info.Suppresses(fset, call); got != tt.want {
+			t.Errorf("%s call %d: Suppresses = %v, want %v", tt.fn, tt.idx, got, tt.want)
+		}
+	}
+
+	// An argument on its own line is covered by a directive on that line.
+	arg := calls["argLine"][0].Args[0]
+	if !info.SuppressesAt(fset, arg.Pos()) {
+		t.Error("argument on the directive's line should be suppressed")
 	}
 }
 

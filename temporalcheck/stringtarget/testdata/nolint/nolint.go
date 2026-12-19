@@ -13,10 +13,25 @@ func Workflow(ctx workflow.Context) error {
 	// Names the plugin explicitly, with a trailing explanation.
 	_ = workflow.ExecuteActivity(ctx, "Greet", "world") //nolint:temporalcheck // by name on purpose
 
-	// A directive on any line the call spans suppresses it, even across lines.
-	_ = workflow.ExecuteActivity( //nolint:temporalcheck
+	// The diagnostic sits on the target's line. As in golangci-lint, a
+	// directive covers that line, or the whole statement from its own line
+	// above; one on the call's opening line covers only that line.
+	_ = workflow.ExecuteActivity(
+		ctx,
+		"Greet", //nolint:temporalcheck // registered by name elsewhere
+		"world",
+	)
+
+	//nolint:temporalcheck // registered by name elsewhere
+	_ = workflow.ExecuteActivity(
 		ctx,
 		"Greet",
+		"world",
+	)
+
+	_ = workflow.ExecuteActivity( //nolint:temporalcheck
+		ctx,
+		"Greet", // want `ExecuteActivity: target "Greet" is named by string; pass the function reference instead so its arguments can be checked statically \(string-target\)`
 		"world",
 	)
 

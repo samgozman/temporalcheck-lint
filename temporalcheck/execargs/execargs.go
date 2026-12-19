@@ -143,10 +143,10 @@ func (c *checker) checkCall(pass *analysis.Pass, nolint nolint.Info, call *ast.C
 }
 
 func (c *checker) checkExecuteCall(pass *analysis.Pass, nolint nolint.Info, call *ast.CallExpr, fn *types.Func, e entry) {
-	// Honor //nolint after confirming this is an entry-point call.
-	if nolint.Suppresses(pass.Fset, call) {
-		return
-	}
+	// Honor //nolint at each diagnostic's own line: arity is reported at the
+	// call's opening paren, a type mismatch at its argument, which may sit on
+	// another line of a multi-line call.
+	pass = suppressing(pass, nolint)
 
 	// A spread call can't be matched positionally.
 	if call.Ellipsis.IsValid() {
@@ -174,7 +174,9 @@ func (c *checker) checkTestCall(pass *analysis.Pass, nolint nolint.Info, call *a
 	if !ok || !temporalsdk.IsReceiver(fn, temporalsdk.InternalPkg, testEnvType) {
 		return
 	}
-	if nolint.Suppresses(pass.Fset, call) {
+	// The mismatch is reported at the opening paren, so that is the line a
+	// directive must cover.
+	if nolint.SuppressesAt(pass.Fset, call.Lparen) {
 		return
 	}
 
@@ -199,4 +201,16 @@ func (c *checker) checkTestCall(pass *analysis.Pass, nolint nolint.Info, call *a
 		pass.Reportf(call.Lparen, "%s: mock for %s %q expects %d %s (one per parameter), got %d (%s)",
 			fn.Name(), noun, targetName(call.Args[0]), want, argWord(want), got, tagStrictTests)
 	}
+}
+
+// suppressing returns a copy of pass that drops any diagnostic a //nolint
+// directive covers at the diagnostic's own position.
+func suppressing(pass *analysis.Pass, nolint nolint.Info) *analysis.Pass {
+	filtered := *pass
+	filtered.Report = func(d analysis.Diagnostic) {
+		if !nolint.SuppressesAt(pass.Fset, d.Pos) {
+			pass.Report(d)
+		}
+	}
+	return &filtered
 }

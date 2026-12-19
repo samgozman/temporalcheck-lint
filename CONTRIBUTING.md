@@ -34,6 +34,12 @@ The plugin is a thin registration shell around one analyzer per check. New check
 
 ## Adding a new analyzer
 
+New analyzers follow the layout of [golangci-plugin-template](https://github.com/samgozman/golangci-plugin-template)
+(this repo predates it, so names differ: `execargs` here plays the role of its
+`nowcall` example). With Claude Code, the `new-analyzer` skill in
+[`.claude/skills/new-analyzer/`](.claude/skills/new-analyzer/SKILL.md) walks through
+every step below, including the SDK stub, conformance and docs.
+
 Mirror the `execargs` structure: a sibling package under `temporalcheck/` exposing `NewAnalyzer(Settings) *analysis.Analyzer`, appended to `BuildAnalyzers` in `plugin.go` with its own settings block.
 
 Within the package:
@@ -80,11 +86,17 @@ temporalcheck-lint/
 │   ├── workeroptions/            # flag worker.Options boot-panic + missing limits
 │   ├── workflowstate/            # flag package-level variable mutation from workflow code
 │   ├── workflowlogger/           # flag non-replay-aware logging in workflow code
+│   ├── searchattribute/          # flag workflows that never upsert a mapped search attribute
+│   ├── registration/             # flag duplicate (and opt-in, missing) worker registrations
+│   ├── workflowid/               # flag random or time-based workflow IDs
+│   ├── heartbeat/                # flag a HeartbeatTimeout on an activity that never heartbeats
 │   └── internal/
 │       ├── nolint/               # //nolint directive handling
 │       ├── temporalsdk/          # SDK import-path constants and type matchers
 │       ├── workflowscope/        # workflow-function detection
-│       └── sdkstub/              # shared SDK stub for test fixtures
+│       ├── ctxflow/              # per-function flow of With*Options onto contexts
+│       ├── sdkstub/              # shared SDK stub for test fixtures
+│       └── uuidstub/             # github.com/google/uuid stub for test fixtures
 ├── conformance/                  # CI-only: real-SDK contract test
 ├── .custom-gcl.yml               # custom golangci-lint build config
 ├── .golangci.yml                 # example consumer config (also self-lints this repo)
@@ -110,8 +122,7 @@ you want to take one on.
 - **Dot-import support.** All analyzers match `pkg.Func(...)` selector calls and skip
   dot-imported SDK calls (`import . ".../workflow"`). Handling the bare-identifier form
   would close that gap.
-- **More checks.** Candidates noted in `plugin.go`: registration coverage (every
-  registered activity/workflow has a matching definition), retry-policy sanity, and
+- **More checks.** Candidates noted in `plugin.go`: retry-policy sanity, and
   signal/query/update handler checks.
 
 ## Pull requests
