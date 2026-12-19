@@ -132,6 +132,12 @@ linters:
             # ActivityNotRegisteredError). Needs a whole-tree run: a finding sits
             # on the worker's unchanged RegisterWorkflow line (default false).
             require-complete: true
+          workflowid:
+            # Flag a StartWorkflowOptions.ID or ChildWorkflowOptions.WorkflowID
+            # built from uuid.New*/time.Now: Temporal deduplicates starts by ID,
+            # so a retried start would run twice. Off by default because some
+            # starts want a fresh run; allow-in lists the functions where they do.
+            enabled: true
           workflowlogger:
             # Flag stdlib (log, log/slog, fmt.Print*) and zerolog logging calls from
             # workflow code: they re-emit on every replay and are not replay-aware,

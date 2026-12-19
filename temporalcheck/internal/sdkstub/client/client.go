@@ -7,9 +7,15 @@
 // inspecting the target's real signature.
 package client
 
-import "context"
+import (
+	"context"
 
-type StartWorkflowOptions struct{}
+	"go.temporal.io/sdk/internal"
+)
+
+// StartWorkflowOptions is an alias to the internal struct, exactly as the real
+// SDK re-exports it, so a literal's type resolves to internal.StartWorkflowOptions.
+type StartWorkflowOptions = internal.StartWorkflowOptions
 
 type WorkflowRun interface{ GetID() string }
 

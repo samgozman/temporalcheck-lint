@@ -29,6 +29,7 @@ workflow.go:60  ExecuteActivity: this ctx is configured with WithChildOptions, n
 worker.go:14   worker.Options: MaxConcurrentWorkflowTaskPollers must not be 1 -- the worker panics on start (worker-panic)
 main.go:31     RegisterActivity: activity "Charge" is already registered on worker "w" by acts.Charge at cmd/main.go:24; the SDK panics at startup (duplicate)
 main.go:35     RegisterWorkflow: workflow "Renewal" executes activity "Refund" (renewals/renewals.go:33) that is not registered on worker "w"; every execution fails with ActivityNotRegisteredError (require-complete)
+handler.go:14  StartWorkflowOptions.ID is built from uuid.NewString (through id), so a retried start never deduplicates; derive the ID from the request (workflow-id)
 workflow.go:70  mutates package-level variable counter from workflow code (global-mutation)
 workflow.go:76  logging via log in workflow code double-logs on every replay (workflow-logger)
 ```
@@ -110,6 +111,13 @@ is clean (see the [full configuration reference](#install) and each analyzer's R
   helpers they call, across packages, and offers a `--fix` that adds the missing
   `RegisterActivity` line. Off by default because it needs the whole program in view;
   don't run it filtered to new lines (see its README).
+- **[`workflowid`](temporalcheck/workflowid)** — flags a `client.StartWorkflowOptions.ID`
+  or `workflow.ChildWorkflowOptions.WorkflowID` built from a random or time-based uuid or `time.Now`
+  (directly, through `.String()`/`fmt.Sprintf`/concatenation, or a local assigned once).
+  Temporal deduplicates starts by workflow ID, so a retried start with such an ID runs
+  the same work twice, and a child ID like that fails the parent's replay. Off by
+  default because some starts want a fresh run every time; `allow-in` names the
+  functions where that is intended.
 - **[`searchattribute`](temporalcheck/searchattribute)** — flags an *exported* workflow
   whose params struct carries a configured field (e.g. `UserID`) but whose body never
   upserts the mapped search attribute. You supply a field-alias → attribute map, so it
@@ -247,6 +255,10 @@ linters:
           registration:
             disabled: false              # flag an activity/workflow registered twice on one worker
             require-complete: true       # also flag a registered workflow executing something the worker never registers (default false)
+          workflowid:
+            enabled: true                # flag workflow IDs built from a random uuid or time.Now, which defeat start deduplication (default false)
+            allow-in:                    # regexps on the enclosing function name ("Func" or "Type.Method") where a fresh ID is intended
+              - ^Scheduler\.Tick$
           sensitiveargs:
             enabled: true                # flag params/fields whose name looks sensitive (PII/secrets) (default false)
             pattern: "(?i)cvv|pan|card.?number|password|secret|ssn|token"  # names matched (unanchored)

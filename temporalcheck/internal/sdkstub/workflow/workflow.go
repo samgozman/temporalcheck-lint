@@ -8,6 +8,8 @@
 package workflow
 
 import (
+	"time"
+
 	"go.temporal.io/sdk/internal"
 	"go.temporal.io/sdk/temporal"
 )
@@ -89,6 +91,10 @@ func Await(ctx Context, condition func() bool) error { return nil }
 
 // NewSelector returns a Selector whose AddFuture callbacks write captured locals.
 func NewSelector(ctx Context) Selector { return nil }
+
+// Now returns the workflow's deterministic current time. Deterministic, but a
+// workflow ID built from it still differs on every start.
+func Now(ctx Context) time.Time { return time.Time{} }
 
 // GetLogger returns the replay-aware workflow logger; the correct alternative to
 // stdlib logging from workflow code.

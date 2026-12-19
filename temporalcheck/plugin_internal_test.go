@@ -67,6 +67,10 @@ func TestNew(t *testing.T) {
 			"disabled":         false,
 			"require-complete": true,
 		},
+		"workflowid": map[string]any{
+			"enabled":  true,
+			"allow-in": []any{"^FanOut"},
+		},
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -76,7 +80,7 @@ func TestNew(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildAnalyzers: %v", err)
 	}
-	want := []string{"execargs", "stringtarget", "optionsdiscard", "activitytimeout", "futureget", "lossynumber", "nonserializable", "continueasnew", "sensitiveargs", "optionscontext", "workeroptions", "workflowstate", "workflowlogger", "searchattribute", "registration"}
+	want := []string{"execargs", "stringtarget", "optionsdiscard", "activitytimeout", "futureget", "lossynumber", "nonserializable", "continueasnew", "sensitiveargs", "optionscontext", "workeroptions", "workflowstate", "workflowlogger", "searchattribute", "registration", "workflowid"}
 	if len(analyzers) != len(want) {
 		t.Fatalf("BuildAnalyzers returned %d analyzers, want %d", len(analyzers), len(want))
 	}
@@ -116,8 +120,8 @@ func TestNew_Disabled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildAnalyzers: %v", err)
 	}
-	if len(analyzers) != 15 {
-		t.Fatalf("BuildAnalyzers returned %d analyzers, want 15", len(analyzers))
+	if len(analyzers) != 16 {
+		t.Fatalf("BuildAnalyzers returned %d analyzers, want 16", len(analyzers))
 	}
 }
 

@@ -18,6 +18,7 @@ import (
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/sensitiveargs"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/stringtarget"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/workeroptions"
+	"github.com/samgozman/temporalcheck-lint/temporalcheck/workflowid"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/workflowlogger"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/workflowstate"
 )
@@ -44,6 +45,7 @@ type Settings struct {
 	WorkflowLogger  WorkflowLoggerSettings  `json:"workflowlogger"`
 	SearchAttribute SearchAttributeSettings `json:"searchattribute"`
 	Registration    RegistrationSettings    `json:"registration"`
+	WorkflowID      WorkflowIDSettings      `json:"workflowid"`
 }
 
 // ExecargsSettings configures the execargs analyzer.
@@ -136,6 +138,12 @@ type RegistrationSettings struct {
 	RequireComplete *bool `json:"require-complete"` // flag executions the worker never registers
 }
 
+// WorkflowIDSettings configures the workflowid analyzer.
+type WorkflowIDSettings struct {
+	Enabled *bool     `json:"enabled"`  // master switch (default false)
+	AllowIn *[]string `json:"allow-in"` // function-name regexps where a fresh ID is intended
+}
+
 type plugin struct {
 	settings Settings
 }
@@ -219,6 +227,10 @@ func (p *plugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
 		registration.NewAnalyzer(registration.Settings{
 			Disabled:        deref(s.Registration.Disabled, false),
 			RequireComplete: deref(s.Registration.RequireComplete, false),
+		}),
+		workflowid.NewAnalyzer(workflowid.Settings{
+			Enabled: deref(s.WorkflowID.Enabled, false),
+			AllowIn: deref(s.WorkflowID.AllowIn, []string(nil)),
 		}),
 		// Future Temporal analyzers (e.g. retry-policy sanity, non-determinism
 		// heuristics) plug in here.

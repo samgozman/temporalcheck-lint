@@ -6,6 +6,9 @@ package conformance
 
 import (
 	"context"
+	"time"
+
+	"github.com/google/uuid"
 
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
@@ -164,4 +167,24 @@ var (
 	_                                                 = workflow.ChildWorkflowOptions{}.WorkflowID
 	_ func(workflow.Context, string) workflow.Context = workflow.WithTaskQueue
 	_ func(workflow.Context, string) workflow.Context = workflow.WithWorkflowTaskQueue
+)
+
+// workflowid reads the ID field of the start options and the WorkflowID field of
+// the child options (aliases of internal types), and treats workflow.Now and the
+// random uuid constructors as sources that change on every call. These
+// references stop compiling if the real SDK renames or drops either field or
+// changes Now, or if github.com/google/uuid (an SDK dependency, stubbed in
+// internal/uuidstub) changes a constructor's shape.
+var (
+	_                                  = client.StartWorkflowOptions{}.ID
+	_                                  = workflow.ChildWorkflowOptions{}.WorkflowID
+	_ func(workflow.Context) time.Time = workflow.Now
+	_ func() uuid.UUID                 = uuid.New
+	_ func() string                    = uuid.NewString
+	_ func() (uuid.UUID, error)        = uuid.NewRandom
+	_ func() (uuid.UUID, error)        = uuid.NewV7
+	_ func() (uuid.UUID, error)        = uuid.NewUUID
+	_ func() (uuid.UUID, error)        = uuid.NewV6
+	_ func(uuid.UUID, error) uuid.UUID = uuid.Must
+	_ func(uuid.UUID) string           = uuid.UUID.String
 )

@@ -35,6 +35,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `WithWorkflowTaskQueue`; the SDK's own packages don't count), local activities given as a
   function are ignored, and a worker whose registrations aren't all in view (dynamic,
   unresolvable, escaping, not made by `worker.New`) is skipped for that kind.
+- `workflowid` analyzer (opt-in): flags a `client.StartWorkflowOptions.ID` or
+  `workflow.ChildWorkflowOptions.WorkflowID` built from `uuid.New`/`NewString`/
+  `NewRandom`/`NewUUID`/`NewV6`/`NewV7` (also inside `uuid.Must`) or `time.Now`, and `workflow.Now` for a
+  start ID: directly, through a method, `fmt`/`strconv`/input-keeping `strings`
+  functions, a conversion, concatenation, or a local assigned once. Temporal
+  deduplicates starts by ID, so a retried start runs the same work twice; a child ID
+  like that differs on replay and fails the parent with a non-determinism error. Keyed
+  literals and field assignments are both checked, also through embedding. False-positive
+  guards: off by default; `allow-in` regexps silence whole functions for fan-outs that
+  want a fresh run; `_test.go` files are skipped; in a start ID, a coarse calendar
+  field (`Year`, `Month`, `Day`, `Hour`...) is a deliberate bucket and stops the walk; `workflow.Now`
+  is replay-safe and not reported for child IDs; parameters, fields, package variables,
+  reassigned or address-taken locals and function results are not followed.
 
 ## [0.2.0] - 2026-08-17
 

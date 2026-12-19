@@ -81,12 +81,14 @@ temporalcheck-lint/
 │   ├── workflowstate/            # flag package-level variable mutation from workflow code
 │   ├── workflowlogger/           # flag non-replay-aware logging in workflow code
 │   ├── searchattribute/          # flag workflows that never upsert a mapped search attribute
-│   ├── registration/             # flag duplicate worker registrations
+│   ├── registration/             # flag duplicate (and opt-in, missing) worker registrations
+│   ├── workflowid/               # flag random or time-based workflow IDs
 │   └── internal/
 │       ├── nolint/               # //nolint directive handling
 │       ├── temporalsdk/          # SDK import-path constants and type matchers
 │       ├── workflowscope/        # workflow-function detection
-│       └── sdkstub/              # shared SDK stub for test fixtures
+│       ├── sdkstub/              # shared SDK stub for test fixtures
+│       └── uuidstub/             # github.com/google/uuid stub for test fixtures
 ├── conformance/                  # CI-only: real-SDK contract test
 ├── .custom-gcl.yml               # custom golangci-lint build config
 ├── .golangci.yml                 # example consumer config (also self-lints this repo)
