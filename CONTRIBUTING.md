@@ -34,6 +34,12 @@ The plugin is a thin registration shell around one analyzer per check. New check
 
 ## Adding a new analyzer
 
+New analyzers follow the layout of [golangci-plugin-template](https://github.com/samgozman/golangci-plugin-template)
+(this repo predates it, so names differ: `execargs` here plays the role of its
+`nowcall` example). With Claude Code, the `new-analyzer` skill in
+[`.claude/skills/new-analyzer/`](.claude/skills/new-analyzer/SKILL.md) walks through
+every step below, including the SDK stub, conformance and docs.
+
 Mirror the `execargs` structure: a sibling package under `temporalcheck/` exposing `NewAnalyzer(Settings) *analysis.Analyzer`, appended to `BuildAnalyzers` in `plugin.go` with its own settings block.
 
 Within the package:

@@ -38,7 +38,8 @@ workflow.go:76  logging via log in workflow code double-logs on every replay (wo
 ## Analyzers
 
 Most analyzers are on by default and fire only on a concrete mistake, so they're
-safe to run as-is. Three are opt-in because they're heuristic or stylistic.
+safe to run as-is. Six are opt-in because they're heuristic, stylistic, or depend on intent the code
+doesn't state.
 
 Several analyzers also carry their own settings that dial up how strictly they run —
 for example, should `execargs` flag passing `[]*T` where `[]T` is expected (which the
@@ -362,7 +363,16 @@ Keep the golangci-lint version pinned the same in `.custom-gcl.yml` and your CI.
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). New analyzers follow the layout of
+[golangci-plugin-template](https://github.com/samgozman/golangci-plugin-template):
+one package per check, wired through a single `plugin.go`, with `analysistest`
+fixtures per scenario.
+
+## See also
+
+- [golangci-plugin-template](https://github.com/samgozman/golangci-plugin-template) — a
+  starter for golangci-lint module plugins, with the same layout and a
+  `new-analyzer` skill for Claude Code.
 
 ## License
 

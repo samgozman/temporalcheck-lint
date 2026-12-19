@@ -24,3 +24,6 @@ go.work.sum
 .DS_Store
 
 bin/
+
+# Claude Code: commit shared skills, never personal settings.
+.claude/settings.local.json

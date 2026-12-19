@@ -105,6 +105,12 @@ any analyzer that matches an option **type** (not a function):
 
 ## `execargs` is the template for new analyzers
 
+Use the `new-analyzer` skill (`.claude/skills/new-analyzer/SKILL.md`) to add one:
+it covers the package, the SDK stub and conformance, plugin wiring, fixtures,
+facts, and every doc that lists analyzers. New analyzers follow the layout of
+[golangci-plugin-template](https://github.com/samgozman/golangci-plugin-template);
+don't restructure this repo to match it.
+
 When adding a Temporal check, mirror this structure: a sibling package next to
 `execargs/` exposing `NewAnalyzer(Settings) *analysis.Analyzer`, appended to
 `BuildAnalyzers` with its own `*bool` settings on the `Settings` struct in
