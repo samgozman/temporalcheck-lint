@@ -49,6 +49,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is replay-safe and not reported for child IDs; parameters, fields, package variables,
   reassigned or address-taken locals and function results are not followed.
 
+### Fixed
+
+- `//nolint:temporalcheck` now covers the same lines as golangci-lint's own handling of
+  a directive: its own line, or, alone on the line above a statement or declaration at
+  the same indentation, all of that node. Before, a directive on any line a call spanned
+  (an argument line, the closing paren) silenced every diagnostic for the whole call,
+  and a directive on a call's first line also silenced diagnostics reported on a later
+  line (`execargs` type mismatches, and the target checks of `stringtarget`,
+  `lossynumber`, `nonserializable` and `sensitiveargs`). Because the analyzers suppress before golangci-lint sees a
+  diagnostic, those findings were lost even though golangci-lint would have kept them.
+  A directive placed after a multi-line call's closing paren no longer silences it; move
+  it to the call's first line or to its own line above the statement.
+
 ## [0.2.0] - 2026-08-17
 
 ### Added

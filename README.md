@@ -313,6 +313,21 @@ package worker
 
 A directive naming only other linters (`//nolint:gocritic`) does not suppress this plugin. To disable an analyzer project-wide, use its `disabled` setting.
 
+A directive covers the same lines it does for any golangci-lint linter:
+
+- **At the end of a line**, it covers that line only. In a call that spans lines, put it on the line the diagnostic points at (usually the call's first line). One on an argument line or after the closing paren does not silence the rest of the call.
+- **Alone on the line above** a statement or declaration, at the same indentation, it covers the whole statement or declaration, every line of it.
+- **Before the package clause**, it covers the file.
+
+```go
+// Covers the whole multi-line call:
+//nolint:temporalcheck // legacy signature, fixed in the next release
+_ = workflow.ExecuteActivity(ctx,
+	a.Transfer,
+	"id",
+)
+```
+
 ## Running in CI
 
 CI is the same steps as local use: install upstream golangci-lint, build the

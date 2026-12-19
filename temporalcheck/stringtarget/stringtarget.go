@@ -133,7 +133,7 @@ func targetIndex(fn *types.Func) (int, bool) {
 // tag distinguishes a production Execute* call from a testsuite mock setup.
 func (c *checker) report(pass *analysis.Pass, nolint nolint.Info, call *ast.CallExpr, entry string, target ast.Expr, tag string) {
 	// Honor //nolint after confirming this is a call we inspect.
-	if nolint.Suppresses(pass.Fset, call) {
+	if nolint.Suppresses(pass.Fset, target) {
 		return
 	}
 	if !isStringType(pass.TypesInfo.TypeOf(target)) {

@@ -131,7 +131,7 @@ func (wc *walkCtx) checkConflict(call *ast.CallExpr, needed kind, st *state) {
 	// Honor //nolint ourselves so suppression works the same way in
 	// standalone/analysistest runs, not only under golangci-lint. Checked after
 	// confirming a real conflict, so unrelated calls cost nothing.
-	if wc.nolint.Suppresses(wc.pass.Fset, call) {
+	if wc.nolint.SuppressesAt(wc.pass.Fset, call.Lparen) {
 		return
 	}
 

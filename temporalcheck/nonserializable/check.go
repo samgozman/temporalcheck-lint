@@ -76,7 +76,7 @@ func (c *checker) checkTarget(pass *analysis.Pass, nolint nolint.Info, call *ast
 	// Honor //nolint directives ourselves so suppression works the same way in
 	// standalone/analysistest runs, not only under golangci-lint. Checked after
 	// confirming this is a target we resolve, so unrelated calls cost nothing.
-	if nolint.Suppresses(pass.Fset, call) {
+	if nolint.Suppresses(pass.Fset, target) {
 		return
 	}
 
