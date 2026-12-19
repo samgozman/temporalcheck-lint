@@ -83,10 +83,12 @@ temporalcheck-lint/
 │   ├── searchattribute/          # flag workflows that never upsert a mapped search attribute
 │   ├── registration/             # flag duplicate (and opt-in, missing) worker registrations
 │   ├── workflowid/               # flag random or time-based workflow IDs
+│   ├── heartbeat/                # flag a HeartbeatTimeout on an activity that never heartbeats
 │   └── internal/
 │       ├── nolint/               # //nolint directive handling
 │       ├── temporalsdk/          # SDK import-path constants and type matchers
 │       ├── workflowscope/        # workflow-function detection
+│       ├── ctxflow/              # per-function flow of With*Options onto contexts
 │       ├── sdkstub/              # shared SDK stub for test fixtures
 │       └── uuidstub/             # github.com/google/uuid stub for test fixtures
 ├── conformance/                  # CI-only: real-SDK contract test

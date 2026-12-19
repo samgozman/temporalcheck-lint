@@ -48,6 +48,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   field (`Year`, `Month`, `Day`, `Hour`...) is a deliberate bucket and stops the walk; `workflow.Now`
   is replay-safe and not reported for child IDs; parameters, fields, package variables,
   reassigned or address-taken locals and function results are not followed.
+- `heartbeat` analyzer (opt-in): flags a `workflow.ExecuteActivity` whose activity
+  options set a non-zero `HeartbeatTimeout` when the executed activity never calls
+  `activity.RecordHeartbeat`, directly or through the functions it calls, in its own
+  package or others (analysis facts). The options are read through the
+  options-to-context flow `optionscontext` tracks, now shared as `internal/ctxflow`.
+  False-positive guards: anything the activity hands a context, func or interface
+  value that can't be followed counts as "may heartbeat" (a standard-library callee
+  only for a func or non-empty interface handed to it directly); asynchronous completion
+  (`ErrResultPending`, a task token) is skipped; a timeout read from a parameter, or
+  not shorter than the close timeout, is skipped.
+
+### Changed
+
+- `optionscontext`: a context reassigned anywhere in a loop body, or between a label
+  and a `goto` to it, is now unknown throughout that span, since a later iteration
+  sees the new value. An `ExecuteActivity` on it before the reassignment is no longer
+  reported (it could be a false positive on later iterations).
+- `optionscontext`: the SDK's single-field helpers (`workflow.WithWorkflowID`,
+  `workflow.WithTaskQueue`, …) on a context it already tracks keep the options
+  already there instead of making the context unknown, so a child-options context
+  passed through `WithWorkflowID` to `ExecuteActivity` is now reported.
 
 ### Fixed
 

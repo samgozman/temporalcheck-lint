@@ -53,6 +53,12 @@ func WithTaskQueue(ctx Context, name string) Context { return ctx }
 
 func WithWorkflowTaskQueue(ctx Context, name string) Context { return ctx }
 
+// WithWorkflowID and WithHeartbeatTimeout each set one field of the child, or
+// the activity, options on the context and keep the rest.
+func WithWorkflowID(ctx Context, workflowID string) Context { return ctx }
+
+func WithHeartbeatTimeout(ctx Context, d time.Duration) Context { return ctx }
+
 // WithValue is a non-entry-point helper returning a Context, used by fixtures to
 // prove that an opaque reassignment makes the context's options unknown.
 func WithValue(ctx Context, key any, val any) Context { return ctx }

@@ -16,6 +16,7 @@ const (
 	ClientPkg    = "go.temporal.io/sdk/client"
 	ConverterPkg = "go.temporal.io/sdk/converter"
 	WorkerPkg    = "go.temporal.io/sdk/worker"
+	ActivityPkg  = "go.temporal.io/sdk/activity"
 	// ContextPkg is the stdlib context; activities take context.Context, not workflow.Context.
 	ContextPkg = "context"
 )

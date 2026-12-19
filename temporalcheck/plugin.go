@@ -9,6 +9,7 @@ import (
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/continueasnew"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/execargs"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/futureget"
+	"github.com/samgozman/temporalcheck-lint/temporalcheck/heartbeat"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/lossynumber"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/nonserializable"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/optionscontext"
@@ -46,6 +47,7 @@ type Settings struct {
 	SearchAttribute SearchAttributeSettings `json:"searchattribute"`
 	Registration    RegistrationSettings    `json:"registration"`
 	WorkflowID      WorkflowIDSettings      `json:"workflowid"`
+	Heartbeat       HeartbeatSettings       `json:"heartbeat"`
 }
 
 // ExecargsSettings configures the execargs analyzer.
@@ -144,6 +146,11 @@ type WorkflowIDSettings struct {
 	AllowIn *[]string `json:"allow-in"` // function-name regexps where a fresh ID is intended
 }
 
+// HeartbeatSettings configures the heartbeat analyzer.
+type HeartbeatSettings struct {
+	Enabled *bool `json:"enabled"` // master switch (default false)
+}
+
 type plugin struct {
 	settings Settings
 }
@@ -231,6 +238,9 @@ func (p *plugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
 		workflowid.NewAnalyzer(workflowid.Settings{
 			Enabled: deref(s.WorkflowID.Enabled, false),
 			AllowIn: deref(s.WorkflowID.AllowIn, []string(nil)),
+		}),
+		heartbeat.NewAnalyzer(heartbeat.Settings{
+			Enabled: deref(s.Heartbeat.Enabled, false),
 		}),
 		// Future Temporal analyzers (e.g. retry-policy sanity, non-determinism
 		// heuristics) plug in here.

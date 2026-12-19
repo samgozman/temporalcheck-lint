@@ -8,7 +8,10 @@
 // declaration would pass here yet match nothing against the real SDK.
 package internal
 
-import "time"
+import (
+	"errors"
+	"time"
+)
 
 // Context is the workflow context, the first parameter that marks a function as a
 // workflow definition. The unexported method keeps it un-implementable from
@@ -174,3 +177,13 @@ type (
 	DynamicRegisterActivityOptions struct{}
 	DynamicRegisterWorkflowOptions struct{}
 )
+
+// ActivityInfo mirrors the SDK struct, re-exported as activity.Info. The
+// heartbeat analyzer reads TaskToken.
+type ActivityInfo struct {
+	TaskToken []byte
+}
+
+// ErrActivityResultPending mirrors the SDK error re-exported as
+// activity.ErrResultPending.
+var ErrActivityResultPending = errors.New("not error: do not autocomplete")

@@ -138,6 +138,11 @@ linters:
             # so a retried start would run twice. Off by default because some
             # starts want a fresh run; allow-in lists the functions where they do.
             enabled: true
+          heartbeat:
+            # Flag an ExecuteActivity whose options set HeartbeatTimeout when the
+            # activity never calls activity.RecordHeartbeat. Off by default: a
+            # worker interceptor or an injected reporter can heartbeat out of view.
+            enabled: true
           workflowlogger:
             # Flag stdlib (log, log/slog, fmt.Print*) and zerolog logging calls from
             # workflow code: they re-emit on every replay and are not replay-aware,

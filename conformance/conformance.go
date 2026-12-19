@@ -169,6 +169,13 @@ var (
 	_ func(workflow.Context, string) workflow.Context = workflow.WithWorkflowTaskQueue
 )
 
+// ctxflow keeps the options already on a context through the SDK's
+// single-field helpers, so heartbeat still sees the HeartbeatTimeout after one.
+var (
+	_ func(workflow.Context, string) workflow.Context        = workflow.WithWorkflowID
+	_ func(workflow.Context, time.Duration) workflow.Context = workflow.WithHeartbeatTimeout
+)
+
 // workflowid reads the ID field of the start options and the WorkflowID field of
 // the child options (aliases of internal types), and treats workflow.Now and the
 // random uuid constructors as sources that change on every call. These
@@ -187,4 +194,17 @@ var (
 	_ func() (uuid.UUID, error)        = uuid.NewV6
 	_ func(uuid.UUID, error) uuid.UUID = uuid.Must
 	_ func(uuid.UUID) string           = uuid.UUID.String
+)
+
+// heartbeat reads HeartbeatTimeout (and the close timeouts it is compared with)
+// off the activity options, and looks for activity.RecordHeartbeat in the
+// executed activity's body, and treats asynchronous completion
+// (ErrResultPending, Info.TaskToken) as "may heartbeat". These references stop
+// compiling if the real SDK renames any of them or changes their shape.
+var (
+	_                                       = workflow.ActivityOptions{}.HeartbeatTimeout
+	_ func(context.Context, ...interface{}) = activity.RecordHeartbeat
+	_ error                                 = activity.ErrResultPending
+	_ []byte                                = activity.Info{}.TaskToken
+	_ func(context.Context) activity.Info   = activity.GetInfo
 )

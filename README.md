@@ -30,6 +30,7 @@ worker.go:14   worker.Options: MaxConcurrentWorkflowTaskPollers must not be 1 --
 main.go:31     RegisterActivity: activity "Charge" is already registered on worker "w" by acts.Charge at cmd/main.go:24; the SDK panics at startup (duplicate)
 main.go:35     RegisterWorkflow: workflow "Renewal" executes activity "Refund" (renewals/renewals.go:33) that is not registered on worker "w"; every execution fails with ActivityNotRegisteredError (require-complete)
 handler.go:14  StartWorkflowOptions.ID is built from uuid.NewString (through id), so a retried start never deduplicates; derive the ID from the request (workflow-id)
+workflow.go:88  activity "Charge" never calls activity.RecordHeartbeat, so the HeartbeatTimeout set at workflow.go:84 can't work as intended; heartbeat from the activity or drop the timeout (heartbeat)
 workflow.go:70  mutates package-level variable counter from workflow code (global-mutation)
 workflow.go:76  logging via log in workflow code double-logs on every replay (workflow-logger)
 ```
@@ -118,6 +119,12 @@ is clean (see the [full configuration reference](#install) and each analyzer's R
   the same work twice, and a child ID like that fails the parent's replay. Off by
   default because some starts want a fresh run every time; `allow-in` names the
   functions where that is intended.
+- **[`heartbeat`](temporalcheck/heartbeat)** — flags a `workflow.ExecuteActivity` whose
+  options set `HeartbeatTimeout` when the activity never calls `activity.RecordHeartbeat`,
+  directly or through what it calls (across packages, through facts): the timeout then
+  kills healthy long runs or never helps. Off by default because a heartbeat can come
+  from where the code doesn't show it (a worker interceptor, an injected progress
+  reporter) and one options struct is often shared by quick and long activities.
 - **[`searchattribute`](temporalcheck/searchattribute)** — flags an *exported* workflow
   whose params struct carries a configured field (e.g. `UserID`) but whose body never
   upserts the mapped search attribute. You supply a field-alias → attribute map, so it
@@ -259,6 +266,8 @@ linters:
             enabled: true                # flag workflow IDs built from a random uuid or time.Now, which defeat start deduplication (default false)
             allow-in:                    # regexps on the enclosing function name ("Func" or "Type.Method") where a fresh ID is intended
               - ^Scheduler\.Tick$
+          heartbeat:
+            enabled: true                # flag a HeartbeatTimeout on an activity that never heartbeats (default false)
           sensitiveargs:
             enabled: true                # flag params/fields whose name looks sensitive (PII/secrets) (default false)
             pattern: "(?i)cvv|pan|card.?number|password|secret|ssn|token"  # names matched (unanchored)
