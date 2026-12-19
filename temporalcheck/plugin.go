@@ -13,6 +13,7 @@ import (
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/nonserializable"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/optionscontext"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/optionsdiscard"
+	"github.com/samgozman/temporalcheck-lint/temporalcheck/registration"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/searchattribute"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/sensitiveargs"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/stringtarget"
@@ -42,6 +43,7 @@ type Settings struct {
 	WorkflowState   WorkflowStateSettings   `json:"workflowstate"`
 	WorkflowLogger  WorkflowLoggerSettings  `json:"workflowlogger"`
 	SearchAttribute SearchAttributeSettings `json:"searchattribute"`
+	Registration    RegistrationSettings    `json:"registration"`
 }
 
 // ExecargsSettings configures the execargs analyzer.
@@ -128,6 +130,11 @@ type SearchAttributeSettings struct {
 	Attributes *map[string]string `json:"attributes"`
 }
 
+// RegistrationSettings configures the registration analyzer.
+type RegistrationSettings struct {
+	Disabled *bool `json:"disabled"`
+}
+
 type plugin struct {
 	settings Settings
 }
@@ -208,8 +215,11 @@ func (p *plugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
 			Enabled:    deref(s.SearchAttribute.Enabled, false),
 			Attributes: deref(s.SearchAttribute.Attributes, map[string]string(nil)),
 		}),
-		// Future Temporal analyzers (e.g. registration coverage, retry-policy
-		// sanity, non-determinism heuristics) plug in here.
+		registration.NewAnalyzer(registration.Settings{
+			Disabled: deref(s.Registration.Disabled, false),
+		}),
+		// Future Temporal analyzers (e.g. retry-policy sanity, non-determinism
+		// heuristics) plug in here.
 	}, nil
 }
 

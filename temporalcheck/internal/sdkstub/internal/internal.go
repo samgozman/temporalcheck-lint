@@ -129,3 +129,30 @@ func (e *TestWorkflowEnvironment) OnActivity(activity any, args ...any) *MockCal
 func (e *TestWorkflowEnvironment) OnWorkflow(workflow any, args ...any) *MockCallWrapper {
 	return &MockCallWrapper{}
 }
+
+// RegisterActivityOptions mirrors the SDK struct, re-exported as
+// activity.RegisterOptions. Name is the registered name for a function and a
+// prefix for each method of a registered struct; DisableAlreadyRegisteredCheck
+// turns the duplicate-registration panic off. The registration analyzer reads
+// all three.
+type RegisterActivityOptions struct {
+	Name                          string
+	DisableAlreadyRegisteredCheck bool
+	SkipInvalidStructFunctions    bool
+}
+
+// RegisterWorkflowOptions mirrors the SDK struct, re-exported as
+// workflow.RegisterOptions.
+type RegisterWorkflowOptions struct {
+	Name                          string
+	DisableAlreadyRegisteredCheck bool
+}
+
+// DynamicRegisterActivityOptions / DynamicRegisterWorkflowOptions mirror the
+// SDK structs taken by the RegisterDynamic* methods. A dynamic registration
+// handles any name, so the registration analyzer treats it as covering every
+// execution of that kind.
+type (
+	DynamicRegisterActivityOptions struct{}
+	DynamicRegisterWorkflowOptions struct{}
+)

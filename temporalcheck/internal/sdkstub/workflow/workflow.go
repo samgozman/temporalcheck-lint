@@ -15,13 +15,15 @@ import (
 // Context and the option/future types are aliases to the internal definitions,
 // exactly as the real SDK re-exports them (workflow.Context = internal.Context).
 type (
-	Context              = internal.Context
-	Future               = internal.Future
-	ChildWorkflowFuture  = internal.ChildWorkflowFuture
-	Selector             = internal.Selector
-	ActivityOptions      = internal.ActivityOptions
-	LocalActivityOptions = internal.LocalActivityOptions
-	RetryPolicy          = internal.RetryPolicy
+	Context                = internal.Context
+	Future                 = internal.Future
+	ChildWorkflowFuture    = internal.ChildWorkflowFuture
+	Selector               = internal.Selector
+	ActivityOptions        = internal.ActivityOptions
+	LocalActivityOptions   = internal.LocalActivityOptions
+	RetryPolicy            = internal.RetryPolicy
+	RegisterOptions        = internal.RegisterWorkflowOptions
+	DynamicRegisterOptions = internal.DynamicRegisterWorkflowOptions
 )
 
 // ChildWorkflowOptions is the child-workflow options struct. No analyzer matches

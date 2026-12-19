@@ -80,6 +80,8 @@ temporalcheck-lint/
 │   ├── workeroptions/            # flag worker.Options boot-panic + missing limits
 │   ├── workflowstate/            # flag package-level variable mutation from workflow code
 │   ├── workflowlogger/           # flag non-replay-aware logging in workflow code
+│   ├── searchattribute/          # flag workflows that never upsert a mapped search attribute
+│   ├── registration/             # flag duplicate worker registrations
 │   └── internal/
 │       ├── nolint/               # //nolint directive handling
 │       ├── temporalsdk/          # SDK import-path constants and type matchers
@@ -110,8 +112,7 @@ you want to take one on.
 - **Dot-import support.** All analyzers match `pkg.Func(...)` selector calls and skip
   dot-imported SDK calls (`import . ".../workflow"`). Handling the bare-identifier form
   would close that gap.
-- **More checks.** Candidates noted in `plugin.go`: registration coverage (every
-  registered activity/workflow has a matching definition), retry-policy sanity, and
+- **More checks.** Candidates noted in `plugin.go`: retry-policy sanity, and
   signal/query/update handler checks.
 
 ## Pull requests

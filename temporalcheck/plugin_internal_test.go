@@ -63,6 +63,9 @@ func TestNew(t *testing.T) {
 				"client_id": "user_id",
 			},
 		},
+		"registration": map[string]any{
+			"disabled": false,
+		},
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -72,7 +75,7 @@ func TestNew(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildAnalyzers: %v", err)
 	}
-	want := []string{"execargs", "stringtarget", "optionsdiscard", "activitytimeout", "futureget", "lossynumber", "nonserializable", "continueasnew", "sensitiveargs", "optionscontext", "workeroptions", "workflowstate", "workflowlogger", "searchattribute"}
+	want := []string{"execargs", "stringtarget", "optionsdiscard", "activitytimeout", "futureget", "lossynumber", "nonserializable", "continueasnew", "sensitiveargs", "optionscontext", "workeroptions", "workflowstate", "workflowlogger", "searchattribute", "registration"}
 	if len(analyzers) != len(want) {
 		t.Fatalf("BuildAnalyzers returned %d analyzers, want %d", len(analyzers), len(want))
 	}
@@ -112,8 +115,8 @@ func TestNew_Disabled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildAnalyzers: %v", err)
 	}
-	if len(analyzers) != 14 {
-		t.Fatalf("BuildAnalyzers returned %d analyzers, want 14", len(analyzers))
+	if len(analyzers) != 15 {
+		t.Fatalf("BuildAnalyzers returned %d analyzers, want 15", len(analyzers))
 	}
 }
 

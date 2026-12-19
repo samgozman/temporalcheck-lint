@@ -5,6 +5,24 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `registration` analyzer (on by default): flags an activity or workflow registered
+  twice on the same worker, which makes the SDK panic at startup. Registrations are
+  keyed on the name the SDK registers, not Go identity: a function or method registers
+  its bare name (so two receiver types' `Charge` methods collide), a pointer to a
+  struct registers each exported activity method (so a struct overlaps any of its
+  method values), and `RegisterOptions.Name` renames a function or prefixes a struct's
+  methods. Activities and workflows are separate registries. Registrations made by a
+  helper that takes a `worker.Worker`/`worker.Registry` count against the caller's
+  worker, across packages, through analysis facts. False-positive guards: a
+  registration is only compared with earlier ones in the same or an enclosing block
+  (sibling `if`/`else` and `switch` arms never are), `DisableAlreadyRegisteredCheck`
+  is honored, and unresolvable targets or options, field-held workers and variables
+  assigned more than one worker are skipped.
+
 ## [0.2.0] - 2026-08-17
 
 ### Added

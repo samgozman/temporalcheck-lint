@@ -27,6 +27,7 @@ workflow.go:48  activity "Stream" parameter 1 has type chan int; DataConverter c
 workflow.go:54  NewContinueAsNewError: the continue-as-new error is discarded (continue-as-new)
 workflow.go:60  ExecuteActivity: this ctx is configured with WithChildOptions, not WithActivityOptions (options-context)
 worker.go:14   worker.Options: MaxConcurrentWorkflowTaskPollers must not be 1 -- the worker panics on start (worker-panic)
+main.go:31     RegisterActivity: activity "Charge" is already registered on worker "w" by acts.Charge at cmd/main.go:24; the SDK panics at startup (duplicate)
 workflow.go:70  mutates package-level variable counter from workflow code (global-mutation)
 workflow.go:76  logging via log in workflow code double-logs on every replay (workflow-logger)
 ```
@@ -80,6 +81,10 @@ is clean (see the [full configuration reference](#install) and each analyzer's R
 - **[`workflowstate`](temporalcheck/workflowstate)** — flags mutation of a
   package-level variable from workflow code: shared state that breaks replay determinism
   and races across workflow executions.
+- **[`registration`](temporalcheck/registration)** — flags an activity or workflow
+  registered twice on the same worker, which panics the worker at startup. It keys on
+  the name the SDK registers, so `a.Charge` and `b.Charge` collide, and so do a struct
+  and one of its methods. It follows helpers that take the worker, across packages.
 
 ### Off by default (opt in)
 
@@ -227,6 +232,8 @@ linters:
             require-options: true        # also flag worker.New with no concurrency limits set (default false)
           workflowstate:
             disabled: false              # flag mutation of package-level vars from workflow code
+          registration:
+            disabled: false              # flag an activity/workflow registered twice on one worker
           sensitiveargs:
             enabled: true                # flag params/fields whose name looks sensitive (PII/secrets) (default false)
             pattern: "(?i)cvv|pan|card.?number|password|secret|ssn|token"  # names matched (unanchored)

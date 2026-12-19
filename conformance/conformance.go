@@ -7,6 +7,7 @@ package conformance
 import (
 	"context"
 
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"
@@ -125,4 +126,27 @@ var (
 	_ = worker.Options{}.MaxConcurrentActivityTaskPollers
 	_ = worker.Options{}.MaxConcurrentWorkflowTaskPollers
 	_ = worker.Options{}.MaxConcurrentLocalActivityExecutionSize
+)
+
+// registration reads each Register* call as (target[, options]) on a value whose
+// method resolves to worker.ActivityRegistry / worker.WorkflowRegistry, and the
+// Name and DisableAlreadyRegisteredCheck fields of the two options structs
+// (aliases of internal types). These references stop compiling if the real SDK
+// moves the methods off those interfaces, changes their shape, or renames a
+// field -- the cue to update the stub and the analyzer's method table.
+var (
+	_ func(worker.ActivityRegistry, interface{})                                  = worker.ActivityRegistry.RegisterActivity
+	_ func(worker.ActivityRegistry, interface{}, activity.RegisterOptions)        = worker.ActivityRegistry.RegisterActivityWithOptions
+	_ func(worker.ActivityRegistry, interface{}, activity.DynamicRegisterOptions) = worker.ActivityRegistry.RegisterDynamicActivity
+	_ func(worker.WorkflowRegistry, interface{})                                  = worker.WorkflowRegistry.RegisterWorkflow
+	_ func(worker.WorkflowRegistry, interface{}, workflow.RegisterOptions)        = worker.WorkflowRegistry.RegisterWorkflowWithOptions
+	_ func(worker.WorkflowRegistry, interface{}, workflow.DynamicRegisterOptions) = worker.WorkflowRegistry.RegisterDynamicWorkflow
+
+	_ worker.Registry = worker.Worker(nil)
+
+	_ = activity.RegisterOptions{}.Name
+	_ = activity.RegisterOptions{}.DisableAlreadyRegisteredCheck
+	_ = activity.RegisterOptions{}.SkipInvalidStructFunctions
+	_ = workflow.RegisterOptions{}.Name
+	_ = workflow.RegisterOptions{}.DisableAlreadyRegisteredCheck
 )
