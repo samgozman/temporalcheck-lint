@@ -26,6 +26,8 @@ type paramRegs struct {
 type factReg struct {
 	Kind    int
 	Names   []string
+	Extra   []string
+	Execs   []execInfo // what a registered workflow executes
 	Opaque  bool
 	Dynamic bool
 	NoCheck bool
@@ -95,7 +97,7 @@ func (p *pkgState) paramRegsOf(fn *types.Func) map[int]*paramRegs {
 				pr.Escapes = true
 				continue
 			}
-			pr.Regs = append(pr.Regs, r.toFact())
+			pr.Regs = append(pr.Regs, p.toFact(r))
 		}
 		if len(pr.Regs) > 0 || pr.Escapes {
 			out[i] = pr
@@ -129,14 +131,20 @@ func (p *pkgState) imported(callee *types.Func, i int) (*paramRegs, bool) {
 	return nil, true
 }
 
-func (r *reg) toFact() factReg {
+func (p *pkgState) toFact(r *reg) factReg {
 	where := r.where
 	if r.helperWhere != "" {
 		where = r.helperWhere
 	}
+	execs := r.execs
+	if r.fn != nil && r.kind == kindWorkflow && p.closure != nil {
+		execs = p.execsOf(r.fn)
+	}
 	return factReg{
 		Kind:    int(r.kind),
 		Names:   r.names,
+		Extra:   r.extra,
+		Execs:   execs,
 		Opaque:  r.opaque,
 		Dynamic: r.dynamic,
 		NoCheck: r.noCheck,
@@ -165,6 +173,8 @@ func (p *pkgState) expand(obj types.Object) []*reg {
 			out = append(out, &reg{
 				kind:        kind(fr.Kind),
 				names:       fr.Names,
+				extra:       fr.Extra,
+				execs:       fr.Execs,
 				opaque:      fr.Opaque,
 				dynamic:     fr.Dynamic,
 				noCheck:     fr.NoCheck,

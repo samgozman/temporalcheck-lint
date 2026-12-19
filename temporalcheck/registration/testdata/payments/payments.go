@@ -37,3 +37,9 @@ func Notify(ctx context.Context) error { return nil }
 func RenewalWorkflow(ctx workflow.Context) error { return nil }
 
 func TransferWorkflow(ctx workflow.Context, id string) error { return nil }
+
+// AuditWorkflow executes an unexported method: only this package can name it,
+// so no fix in another package can register it.
+func AuditWorkflow(ctx workflow.Context) error {
+	return workflow.ExecuteActivity(ctx, (&TransferActivities{}).helper).Get(ctx, nil)
+}

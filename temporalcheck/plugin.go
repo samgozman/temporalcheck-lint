@@ -132,7 +132,8 @@ type SearchAttributeSettings struct {
 
 // RegistrationSettings configures the registration analyzer.
 type RegistrationSettings struct {
-	Disabled *bool `json:"disabled"`
+	Disabled        *bool `json:"disabled"`
+	RequireComplete *bool `json:"require-complete"` // flag executions the worker never registers
 }
 
 type plugin struct {
@@ -216,7 +217,8 @@ func (p *plugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
 			Attributes: deref(s.SearchAttribute.Attributes, map[string]string(nil)),
 		}),
 		registration.NewAnalyzer(registration.Settings{
-			Disabled: deref(s.Registration.Disabled, false),
+			Disabled:        deref(s.Registration.Disabled, false),
+			RequireComplete: deref(s.Registration.RequireComplete, false),
 		}),
 		// Future Temporal analyzers (e.g. retry-policy sanity, non-determinism
 		// heuristics) plug in here.

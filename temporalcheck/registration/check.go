@@ -101,10 +101,27 @@ type reg struct {
 	// helperWhere is set when the registration came out of a helper: where the
 	// helper itself registers it.
 	helperWhere string
-	pos         token.Pos // where to report in this package
-	node        ast.Node  // the call to report at and check //nolint against
-	group       int       // registrations expanded from one helper call share a group
-	blocks      []ast.Node
+	// extra are names that are not registered but still resolve to this target:
+	// a function registered under a Name is also found by its own name.
+	extra []string
+	// fn is the function or method registered, when the target names one; for
+	// a workflow it is what the completeness check reads the executions of.
+	fn *types.Func
+	// execs are what a workflow registered in a helper executes, from the fact.
+	execs []execInfo
+	// For a suggested fix: the expression a sibling target can be reached
+	// through ("acts" in acts.Charge, "payments" in payments.Notify), the
+	// receiver type or package that identifies it, the target's package, and
+	// the statement to insert after.
+	fixBase   string
+	recvKey   string
+	pkgPath   string
+	targetPkg string
+	stmt      ast.Stmt
+	pos       token.Pos // where to report in this package
+	node      ast.Node  // the call to report at and check //nolint against
+	group     int       // registrations expanded from one helper call share a group
+	blocks    []ast.Node
 }
 
 // origin names where a registration expanded from a helper actually happens.
@@ -130,6 +147,7 @@ func collect(pass *analysis.Pass) *pkgState {
 		paramMemo:   map[*types.Func]map[int]*paramRegs{},
 		inProgress:  map[*types.Func]bool{},
 		funcs:       map[*types.Func]*ast.FuncDecl{},
+		owned:       map[types.Object]bool{},
 	}
 	for _, file := range pass.Files {
 		p.nolint[pass.Fset.File(file.Pos())] = nolint.Collect(pass.Fset, file)
@@ -169,7 +187,11 @@ func (p *pkgState) walkFile(file *ast.File) {
 		case *ast.ValueSpec:
 			p.valueSpec(node)
 		case *ast.CallExpr:
-			p.call(node, blocksOf(stack))
+			var parent ast.Node
+			if len(stack) > 0 {
+				parent = stack[len(stack)-1]
+			}
+			p.call(node, parent, blocksOf(stack))
 		}
 		stack = append(stack, n)
 		return true
@@ -213,33 +235,51 @@ func (p *pkgState) paramDefs(ft *ast.FuncType) {
 }
 
 func (p *pkgState) assignments(s *ast.AssignStmt) {
-	for _, lhs := range s.Lhs {
+	for i, lhs := range s.Lhs {
 		if obj := p.workerObj(lhs); obj != nil {
 			p.assigns[obj]++
+			if len(s.Lhs) == len(s.Rhs) && p.isWorkerNew(s.Rhs[i]) {
+				p.owned[obj] = true
+			}
 		}
 	}
+}
+
+// isWorkerNew reports whether expr is a call to worker.New.
+func (p *pkgState) isWorkerNew(expr ast.Expr) bool {
+	call, ok := ast.Unparen(expr).(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	fn := staticCallee(p.pass, call)
+	return fn != nil && fn.Pkg().Path() == temporalsdk.WorkerPkg && fn.Name() == "New"
 }
 
 func (p *pkgState) valueSpec(s *ast.ValueSpec) {
 	if len(s.Values) == 0 {
 		return // a bare declaration assigns nothing yet
 	}
-	for _, name := range s.Names {
+	for i, name := range s.Names {
 		if obj := p.workerObj(name); obj != nil {
 			p.assigns[obj]++
+			if len(s.Names) == len(s.Values) && p.isWorkerNew(s.Values[i]) {
+				p.owned[obj] = true
+			}
 		}
 	}
 }
 
 // call records a Register* call on a worker value, or a call that passes a
 // worker value on to a helper.
-func (p *pkgState) call(call *ast.CallExpr, blocks []ast.Node) {
+func (p *pkgState) call(call *ast.CallExpr, parent ast.Node, blocks []ast.Node) {
 	if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
 		if fn, ok := p.pass.TypesInfo.Uses[sel.Sel].(*types.Func); ok {
 			if m, ok := registerMethod(fn); ok {
 				if obj := p.workerObj(sel.X); obj != nil {
 					p.note(obj)
-					p.regs[obj] = append(p.regs[obj], p.registration(call, fn.Name(), m, blocks))
+					r := p.registration(call, fn.Name(), m, blocks)
+					r.stmt, _ = parent.(*ast.ExprStmt)
+					p.regs[obj] = append(p.regs[obj], r)
 				}
 				return
 			}
@@ -389,7 +429,44 @@ func (p *pkgState) registration(call *ast.CallExpr, label string, m method, bloc
 		return r
 	}
 	r.names = names
+	if fn := funcObj(p.pass, ast.Unparen(target)); fn != nil {
+		r.fn = fn
+		if prefix != "" {
+			r.extra = []string{fn.Name()} // the SDK aliases the function's own name
+		}
+		p.fixInfo(r, ast.Unparen(target), fn)
+	}
 	return r
+}
+
+// fixInfo records how a suggested fix could reach a sibling of this target:
+// through the same receiver value, or the same package qualifier.
+func (p *pkgState) fixInfo(r *reg, target ast.Expr, fn *types.Func) {
+	sel, ok := target.(*ast.SelectorExpr)
+	if !ok {
+		return
+	}
+	r.targetPkg = fn.Pkg().Path()
+	r.recvKey, r.pkgPath = fixKey(fn)
+	if s := p.pass.TypesInfo.Selections[sel]; s != nil && s.Kind() != types.MethodVal {
+		return // a method expression has no value to reuse
+	}
+	if !plainPath(sel.X) {
+		return // reusing a call or index expression would build another value
+	}
+	r.fixBase = types.ExprString(sel.X)
+}
+
+// plainPath reports whether expr is an identifier or a chain of field
+// selections on one, safe to repeat in a new statement.
+func plainPath(expr ast.Expr) bool {
+	switch e := expr.(type) {
+	case *ast.Ident:
+		return true
+	case *ast.SelectorExpr:
+		return plainPath(e.X)
+	}
+	return false
 }
 
 // targetNames returns the names the SDK registers for a target, mirroring

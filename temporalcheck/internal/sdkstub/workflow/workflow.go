@@ -21,15 +21,11 @@ type (
 	Selector               = internal.Selector
 	ActivityOptions        = internal.ActivityOptions
 	LocalActivityOptions   = internal.LocalActivityOptions
+	ChildWorkflowOptions   = internal.ChildWorkflowOptions
 	RetryPolicy            = internal.RetryPolicy
 	RegisterOptions        = internal.RegisterWorkflowOptions
 	DynamicRegisterOptions = internal.DynamicRegisterWorkflowOptions
 )
-
-// ChildWorkflowOptions is the child-workflow options struct. No analyzer matches
-// it by type identity (only the WithChildOptions function is matched), so the stub
-// declares it directly; fixtures only need a type to pass.
-type ChildWorkflowOptions struct{ TaskQueue string }
 
 // Logger is the replay-aware logger the SDK hands back from GetLogger. Its methods
 // live in this package (not log/slog), so calling them is the correct,
@@ -48,6 +44,12 @@ func WithLocalActivityOptions(ctx Context, options LocalActivityOptions) Context
 // WithChildOptions is the public name the SDK exports for the child-workflow
 // options setter (the underlying internal function is WithChildWorkflowOptions).
 func WithChildOptions(ctx Context, cwo ChildWorkflowOptions) Context { return ctx }
+
+// WithTaskQueue and WithWorkflowTaskQueue set only the task queue of the
+// activities, or of the child workflows, run on the returned context.
+func WithTaskQueue(ctx Context, name string) Context { return ctx }
+
+func WithWorkflowTaskQueue(ctx Context, name string) Context { return ctx }
 
 // WithValue is a non-entry-point helper returning a Context, used by fixtures to
 // prove that an opaque reassignment makes the context's options unknown.

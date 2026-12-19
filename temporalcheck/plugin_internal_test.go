@@ -64,7 +64,8 @@ func TestNew(t *testing.T) {
 			},
 		},
 		"registration": map[string]any{
-			"disabled": false,
+			"disabled":         false,
+			"require-complete": true,
 		},
 	})
 	if err != nil {

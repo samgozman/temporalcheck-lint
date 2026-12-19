@@ -5,6 +5,8 @@ import (
 	"go/types"
 	"testing"
 
+	"golang.org/x/tools/go/analysis"
+
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 )
 
@@ -34,5 +36,34 @@ func TestPluralMore(t *testing.T) {
 	}
 	if got := pluralMore(3); got != " (and 3 more names)" {
 		t.Fatalf("pluralMore(3) = %q", got)
+	}
+}
+
+// TestFactMarkers: the fact types mark themselves and render a summary.
+func TestFactMarkers(t *testing.T) {
+	e := &execFact{Execs: []execInfo{{}}}
+	e.AFact()
+	if got := e.String(); got != "executes 1 target(s)" {
+		t.Fatalf("execFact.String() = %q", got)
+	}
+	q := &queueFact{Activity: true}
+	q.AFact()
+	if got := q.String(); got != "sets TaskQueue (activity true, child false)" {
+		t.Fatalf("queueFact.String() = %q", got)
+	}
+}
+
+// TestLineEnd: an insertion goes at the end of the statement's line, or at the
+// end of the file when the statement sits on the last line.
+func TestLineEnd(t *testing.T) {
+	fset := token.NewFileSet()
+	f := fset.AddFile("x.go", -1, 10)
+	f.SetLines([]int{0, 4}) // "abc\nefghi" -- two lines
+	p := &pkgState{pass: &analysis.Pass{Fset: fset}}
+	if got, want := p.lineEnd(f.Pos(1)), f.Pos(3); got != want {
+		t.Fatalf("lineEnd(line 1) = %d, want %d", got, want)
+	}
+	if got, want := p.lineEnd(f.Pos(6)), token.Pos(f.Base()+f.Size()); got != want {
+		t.Fatalf("lineEnd(last line) = %d, want %d", got, want)
 	}
 }

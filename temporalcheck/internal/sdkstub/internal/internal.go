@@ -30,12 +30,30 @@ type ActivityOptions struct {
 	RetryPolicy            *RetryPolicy
 }
 
+// defaultActivityOptions stands in for the SDK's own option handling, which
+// builds ActivityOptions with a TaskQueue internally. The registration
+// analyzer must not read that as the user routing activities to another queue.
+func defaultActivityOptions(queue string) ActivityOptions {
+	return ActivityOptions{TaskQueue: queue}
+}
+
+var _ = defaultActivityOptions
+
 // LocalActivityOptions mirrors the SDK struct; like ActivityOptions it requires
 // one of the two timeouts.
 type LocalActivityOptions struct {
 	ScheduleToCloseTimeout time.Duration
 	StartToCloseTimeout    time.Duration
 	RetryPolicy            *RetryPolicy
+}
+
+// ChildWorkflowOptions mirrors the SDK struct, re-exported as
+// workflow.ChildWorkflowOptions. The registration analyzer reads TaskQueue and
+// Namespace: a child on another task queue or namespace runs on another worker.
+type ChildWorkflowOptions struct {
+	Namespace  string
+	WorkflowID string
+	TaskQueue  string
 }
 
 // WorkerOptions mirrors the SDK struct, re-exported from the worker package as

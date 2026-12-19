@@ -1,6 +1,8 @@
 // Package registration checks Temporal worker registrations. Registering the
 // same activity or workflow name twice on one worker makes the SDK panic at
-// startup, so that baseline is always on.
+// startup, so that baseline is always on. Opt-in, it also checks that every
+// activity and child workflow a registered workflow executes is registered on
+// the same worker, which otherwise fails every run.
 package registration
 
 import (
@@ -15,30 +17,36 @@ import (
 
 // Settings configures the registration analyzer.
 type Settings struct {
-	Disabled bool
+	Disabled        bool
+	RequireComplete bool // also flag executions the worker never registers
 }
 
-// tagDuplicate suffixes the diagnostic so it is clear which check produced it.
-const tagDuplicate = "duplicate"
+// Tags suffix each diagnostic so it is clear which check produced it.
+const (
+	tagDuplicate = "duplicate"
+	tagComplete  = "require-complete"
+)
 
 // NewAnalyzer builds the registration analyzer for the given settings.
 func NewAnalyzer(settings Settings) *analysis.Analyzer {
-	c := &checker{disabled: settings.Disabled}
+	c := &checker{disabled: settings.Disabled, requireComplete: settings.RequireComplete}
 	return &analysis.Analyzer{
 		Name: "registration",
-		Doc:  "flag a Temporal activity or workflow registered twice on the same worker, which panics at startup",
+		Doc:  "flag a Temporal activity or workflow registered twice on the same worker, which panics at startup, and (opt-in) a registered workflow that executes an activity or child workflow its worker never registers",
 		URL:  "https://github.com/samgozman/temporalcheck-lint",
 		Run:  c.run,
 		// A helper that takes a worker and registers on it exports what it
 		// registers, so a duplicate split between the helper and its caller, or
-		// across packages, is still seen.
-		FactTypes: []analysis.Fact{new(helperFact)},
+		// across packages, is still seen. A function exports what it executes,
+		// so a worker in one package is checked against workflows in another.
+		FactTypes: []analysis.Fact{new(helperFact), new(execFact), new(queueFact)},
 	}
 }
 
 // checker threads the analyzer settings through the walk.
 type checker struct {
-	disabled bool
+	disabled        bool
+	requireComplete bool
 }
 
 func (c *checker) run(pass *analysis.Pass) (any, error) {
@@ -46,12 +54,18 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	p := collect(pass)
+	if c.requireComplete {
+		p.computeExecs()
+	}
 	p.exportHelperFacts()
 	for _, obj := range p.order {
 		if p.reassigned[obj] {
 			continue // one variable, several workers: we can't tell which is which
 		}
 		p.checkDuplicates(obj)
+		if c.requireComplete && p.owned[obj] && !p.escapes[obj] {
+			p.checkComplete(obj)
+		}
 	}
 	return nil, nil
 }
@@ -82,6 +96,14 @@ type pkgState struct {
 	// funcs maps each function declared in this package to its declaration.
 	funcs map[*types.Func]*ast.FuncDecl
 	group int
+	// owned marks worker variables created by worker.New, the ones whose full
+	// set of registrations is in view for the completeness check.
+	owned map[types.Object]bool
+	// closure holds what each function in this package executes (set only when
+	// the completeness check is on); queues says which option kinds may carry a
+	// TaskQueue in this package or its dependencies.
+	closure map[*types.Func]map[execInfo]bool
+	queues  queueFact
 }
 
 // helperCall is a call that passes a worker value to a function that may

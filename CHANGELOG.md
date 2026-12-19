@@ -22,6 +22,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (sibling `if`/`else` and `switch` arms never are), `DisableAlreadyRegisteredCheck`
   is honored, and unresolvable targets or options, field-held workers and variables
   assigned more than one worker are skipped.
+- `registration` `require-complete` setting (opt-in): flags a registered workflow that
+  executes an activity or child workflow its worker never registers, which fails every
+  run with `ActivityNotRegisteredError` while the test environment stays green. What a
+  workflow executes is closed over the functions it calls, across packages, through
+  analysis facts, and matched by the name the SDK looks up. One diagnostic per
+  `RegisterWorkflow` lists every missing target with the line that executes it, and a
+  suggested fix registers each one next to a registered sibling (same receiver type or
+  same package qualifier). False-positive guards: executions routed to another task
+  queue or namespace are skipped (inline, or whenever the package or an import sets
+  `TaskQueue`, a child's `Namespace`, or calls `workflow.WithTaskQueue`/
+  `WithWorkflowTaskQueue`; the SDK's own packages don't count), local activities given as a
+  function are ignored, and a worker whose registrations aren't all in view (dynamic,
+  unresolvable, escaping, not made by `worker.New`) is skipped for that kind.
 
 ## [0.2.0] - 2026-08-17
 

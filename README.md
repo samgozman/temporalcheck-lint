@@ -28,6 +28,7 @@ workflow.go:54  NewContinueAsNewError: the continue-as-new error is discarded (c
 workflow.go:60  ExecuteActivity: this ctx is configured with WithChildOptions, not WithActivityOptions (options-context)
 worker.go:14   worker.Options: MaxConcurrentWorkflowTaskPollers must not be 1 -- the worker panics on start (worker-panic)
 main.go:31     RegisterActivity: activity "Charge" is already registered on worker "w" by acts.Charge at cmd/main.go:24; the SDK panics at startup (duplicate)
+main.go:35     RegisterWorkflow: workflow "Renewal" executes activity "Refund" (renewals/renewals.go:33) that is not registered on worker "w"; every execution fails with ActivityNotRegisteredError (require-complete)
 workflow.go:70  mutates package-level variable counter from workflow code (global-mutation)
 workflow.go:76  logging via log in workflow code double-logs on every replay (workflow-logger)
 ```
@@ -102,6 +103,13 @@ is clean (see the [full configuration reference](#install) and each analyzer's R
   their target by its registered string instead of a function reference, which can't be
   checked statically and blinds `execargs`. Off by default; opt in to be nudged toward a
   checkable function reference.
+- **[`registration`](temporalcheck/registration) `require-complete`** — flags a
+  registered workflow that executes an activity or child workflow its worker never
+  registers, so every run fails with `ActivityNotRegisteredError` while tests (whose
+  environment registers activities itself) stay green. It follows workflows into the
+  helpers they call, across packages, and offers a `--fix` that adds the missing
+  `RegisterActivity` line. Off by default because it needs the whole program in view;
+  don't run it filtered to new lines (see its README).
 - **[`searchattribute`](temporalcheck/searchattribute)** — flags an *exported* workflow
   whose params struct carries a configured field (e.g. `UserID`) but whose body never
   upserts the mapped search attribute. You supply a field-alias → attribute map, so it
@@ -134,6 +142,10 @@ correctness. In particular:
   workflow that delegates to `helper(ctx)` where `helper` logs or mutates a package
   variable is not flagged. Keep determinism-sensitive logic in the workflow function,
   or review helpers it calls by hand.
+- **Cross-package checks need a whole-tree run.** `registration`'s `require-complete`
+  reports at the worker's unchanged `RegisterWorkflow` line when a workflow package
+  changes, so `--new-from-rev`/`--new-from-patch`/`new: true` hide it; a merge
+  duplicate only exists in the merged result. Lint the default branch in full.
 - **Dot-imported SDK calls are out of scope.** Every analyzer matches `pkg.Func(...)`
   selector calls; if you `import . "go.temporal.io/sdk/workflow"` and call
   `ExecuteActivity(...)` bare, nothing is flagged. Import the SDK normally (the
@@ -234,6 +246,7 @@ linters:
             disabled: false              # flag mutation of package-level vars from workflow code
           registration:
             disabled: false              # flag an activity/workflow registered twice on one worker
+            require-complete: true       # also flag a registered workflow executing something the worker never registers (default false)
           sensitiveargs:
             enabled: true                # flag params/fields whose name looks sensitive (PII/secrets) (default false)
             pattern: "(?i)cvv|pan|card.?number|password|secret|ssn|token"  # names matched (unanchored)

@@ -150,3 +150,18 @@ var (
 	_ = workflow.RegisterOptions{}.Name
 	_ = workflow.RegisterOptions{}.DisableAlreadyRegisteredCheck
 )
+
+// registration's require-complete check reads TaskQueue off the activity and
+// child-workflow options, a child's Namespace, and the WithTaskQueue and
+// WithWorkflowTaskQueue helpers (an execution on another queue runs on another
+// worker), and resolves each Execute* target to the name the worker must have
+// registered. These references stop compiling if the real SDK renames or drops
+// any of them.
+var (
+	_                                                 = workflow.ActivityOptions{}.TaskQueue
+	_                                                 = workflow.ChildWorkflowOptions{}.TaskQueue
+	_                                                 = workflow.ChildWorkflowOptions{}.Namespace
+	_                                                 = workflow.ChildWorkflowOptions{}.WorkflowID
+	_ func(workflow.Context, string) workflow.Context = workflow.WithTaskQueue
+	_ func(workflow.Context, string) workflow.Context = workflow.WithWorkflowTaskQueue
+)
