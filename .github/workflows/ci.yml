@@ -66,9 +66,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # golangci-lint v2.12.2 can't read Go 1.27 export data, so the custom
+      # binary must be built and run with Go 1.26 until GOLANGCI_LINT_VERSION
+      # (and .custom-gcl.yml) move to a release that can.
       - uses: actions/setup-go@v7
         with:
-          go-version: stable
+          go-version: "1.26.x"
 
       # This repo's .golangci.yml enables the `temporalcheck` custom module
       # linter, so it can only be linted by a golangci-lint binary that has
