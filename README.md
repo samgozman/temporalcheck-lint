@@ -119,7 +119,11 @@ is clean (see the [full configuration reference](#install) and each analyzer's R
   Temporal deduplicates starts by workflow ID, so a retried start with such an ID runs
   the same work twice, and a child ID like that fails the parent's replay. Off by
   default because some starts want a fresh run every time; `allow-in` names the
-  functions where that is intended.
+  functions where that is intended. A date or hour bucket (`Format("2006-01-02")`,
+  `Truncate(24 * time.Hour)`) is deliberate and not reported. Caveat: a workflow that
+  keys external state (a cache, object storage) on its own workflow ID without the
+  run ID picks up an old run's state when the same ID runs again; use `allow-in`
+  there, or put the run ID in the external key.
 - **[`heartbeat`](temporalcheck/heartbeat)** — flags a `workflow.ExecuteActivity` whose
   options set `HeartbeatTimeout` when the activity never calls `activity.RecordHeartbeat`,
   directly or through what it calls (across packages, through facts): the timeout then
@@ -174,13 +178,13 @@ Module plugins are compiled into golangci-lint itself; see the [Module Plugin Sy
 1. Add `.custom-gcl.yml` to your project:
 
    ```yaml
-   version: v2.12.2
+   version: v2.15.0
    name: custom-gcl
    destination: ./bin
    plugins:
      - module: github.com/samgozman/temporalcheck-lint
        import: github.com/samgozman/temporalcheck-lint/temporalcheck
-       version: v0.3.0
+       version: v0.3.1
    ```
 
 2. Build the custom binary:
@@ -321,7 +325,9 @@ _ = workflow.ExecuteActivity(ctx, a.Greet) //nolint:temporalcheck // registered 
 package worker
 ```
 
-A directive naming only other linters (`//nolint:gocritic`) does not suppress this plugin. To disable an analyzer project-wide, use its `disabled` setting.
+A bare `//nolint` or `//nolint:all` works too. A directive naming only other linters (`//nolint:gocritic`) or an analyzer (`//nolint:futureget`) does not suppress this plugin; golangci-lint only logs `Found unknown linters in //nolint directives` for the latter. To disable an analyzer project-wide, use its `disabled` setting.
+
+golangci-lint does the filtering, the same as for its built-in linters, so `nolintlint` with `allow-unused: false` reports a `//nolint:temporalcheck` that no longer covers a finding, and leaves alone one that does. (Before v0.3.1 the analyzers dropped suppressed findings themselves, so `nolintlint` called every such directive unused and `--fix` deleted it.)
 
 A directive covers the same lines it does for any golangci-lint linter:
 
@@ -350,7 +356,7 @@ for a working example:
 - name: Install golangci-lint
   run: |
     curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh \
-      | sh -s -- -b "$(go env GOPATH)/bin" v2.12.2
+      | sh -s -- -b "$(go env GOPATH)/bin" v2.15.0
 
 - name: Build the custom binary
   run: golangci-lint custom   # reads .custom-gcl.yml
@@ -360,6 +366,49 @@ for a working example:
 ```
 
 Keep the golangci-lint version pinned the same in `.custom-gcl.yml` and your CI.
+
+### Go toolchain
+
+Build and run the custom binary with one Go toolchain that both your project and
+the pinned golangci-lint release support. A binary built with a Go older than your
+`go.mod` fails with `file requires newer Go version` (or `the Go language version
+(go1.26) used to build golangci-lint is lower than the targeted Go version`), and a
+golangci-lint release older than the Go running it can fail to read its export data
+(`export data version 5 is greater than maximum supported version 4`). Pin the
+toolchain to your `go.mod` (use its `toolchain` line if it has one; `GOTOOLCHAIN`
+needs a full version such as `1.25.0`), let `+auto` pick a newer Go when
+golangci-lint needs one to build, and rebuild when `go.mod` changes:
+
+```make
+GO_VERSION  := $(shell awk '/^go / {print $$2}' go.mod)
+GCL_VERSION := $(shell awk '/^version:/ {print $$2}' .custom-gcl.yml)
+export GOTOOLCHAIN := go$(GO_VERSION)+auto
+
+bin/custom-gcl: .custom-gcl.yml go.mod
+	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GCL_VERSION) custom
+
+lint: bin/custom-gcl
+	./bin/custom-gcl run
+```
+
+After rebuilding, run `./bin/custom-gcl cache clean` before comparing results.
+
+### First runs
+
+golangci-lint caps the issues it prints (3 per identical message, 50 per linter by
+default). To size a rollout, measure with the caps off:
+
+```bash
+./bin/custom-gcl run --max-same-issues=0 --max-issues-per-linter=0 ./...
+```
+
+### Whole-tree checks
+
+`registration` `require-complete` (and the cross-package parts of `registration`
+and `heartbeat`) work through analysis facts: a finding sits on an unchanged line
+(a worker's `RegisterWorkflow`) when the cause is in another package. A pre-commit
+hook with `--new-from-rev`/`--new-from-patch` or `new: true` misses it. Run the full
+tree in CI, and keep the filtered run for fast local feedback only.
 
 ## Development
 

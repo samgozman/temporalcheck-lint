@@ -5,7 +5,6 @@ import (
 	"go/types"
 	"strings"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -58,7 +57,7 @@ var fmtFprintFuncs = map[string]bool{
 // -- and reports each stdlib/zerolog logging call. On a match it stops descending
 // so a chained call (zerolog's log.Info().Msg(...)) or a logging call nested in
 // another call's arguments yields a single diagnostic.
-func (c *checker) reportLogging(pass *analysis.Pass, nolint nolint.Info, body *ast.BlockStmt) {
+func (c *checker) reportLogging(pass *analysis.Pass, body *ast.BlockStmt) {
 	ast.Inspect(body, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
@@ -68,14 +67,9 @@ func (c *checker) reportLogging(pass *analysis.Pass, nolint nolint.Info, body *a
 		if !ok {
 			return true
 		}
-		// Honor //nolint ourselves so suppression works the same way in
-		// standalone/analysistest runs, not only under golangci-lint. Either way we
-		// stop descending: a suppressed call's inner chain must not be re-reported.
-		if !nolint.Suppresses(pass.Fset, call) {
-			pass.Reportf(call.Pos(),
-				"logging via %s in workflow code double-logs on every replay and is not replay-aware; use workflow.GetLogger(ctx) instead (%s)",
-				label, tagWorkflowLogger)
-		}
+		pass.Reportf(call.Pos(),
+			"logging via %s in workflow code double-logs on every replay and is not replay-aware; use workflow.GetLogger(ctx) instead (%s)",
+			label, tagWorkflowLogger)
 		return false
 	})
 }

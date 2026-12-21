@@ -8,7 +8,6 @@ import (
 	"go/ast"
 	"go/types"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -40,10 +39,9 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	for _, file := range pass.Files {
-		nolint := nolint.Collect(pass.Fset, file)
 		ast.Inspect(file, func(n ast.Node) bool {
 			if call, ok := n.(*ast.CallExpr); ok {
-				c.checkCall(pass, nolint, call)
+				c.checkCall(pass, call)
 			}
 			return true
 		})
@@ -51,7 +49,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-func (c *checker) checkCall(pass *analysis.Pass, nolint nolint.Info, call *ast.CallExpr) {
+func (c *checker) checkCall(pass *analysis.Pass, call *ast.CallExpr) {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
 		return
@@ -68,5 +66,5 @@ func (c *checker) checkCall(pass *analysis.Pass, nolint nolint.Info, call *ast.C
 	if !ok {
 		return
 	}
-	c.checkTarget(pass, nolint, call, e)
+	c.checkTarget(pass, call, e)
 }

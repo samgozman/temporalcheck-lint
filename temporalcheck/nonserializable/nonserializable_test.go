@@ -60,18 +60,3 @@ func TestNonSerializable_Disabled(t *testing.T) {
 	a := nonserializable.NewAnalyzer(nonserializable.Settings{Disabled: true})
 	analysistest.Run(t, analysistest.TestData(), a, "nonserializablefixtures/disabled")
 }
-
-// TestNonSerializable_Nolint: a //nolint directive naming temporalcheck (or all,
-// or bare) on the call's line suppresses its diagnostic; a directive naming only
-// other linters, or the analyzer name, does not.
-func TestNonSerializable_Nolint(t *testing.T) {
-	a := nonserializable.NewAnalyzer(nonserializable.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "nonserializablefixtures/nolint")
-}
-
-// TestNonSerializable_NolintFile: a //nolint directive before the package clause
-// suppresses every diagnostic in the file.
-func TestNonSerializable_NolintFile(t *testing.T) {
-	a := nonserializable.NewAnalyzer(nonserializable.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "nonserializablefixtures/nolintfile")
-}

@@ -66,18 +66,3 @@ func TestSensitiveArgs_Disabled(t *testing.T) {
 	a := sensitiveargs.NewAnalyzer(sensitiveargs.Settings{})
 	analysistest.Run(t, analysistest.TestData(), a, "sensitiveargsfixtures/disabled")
 }
-
-// TestSensitiveArgs_Nolint: a //nolint directive naming temporalcheck (or all, or
-// bare) on the call's line suppresses its diagnostic; a directive naming only
-// other linters, or the analyzer name, does not.
-func TestSensitiveArgs_Nolint(t *testing.T) {
-	a := sensitiveargs.NewAnalyzer(sensitiveargs.Settings{Enabled: true})
-	analysistest.Run(t, analysistest.TestData(), a, "sensitiveargsfixtures/nolint")
-}
-
-// TestSensitiveArgs_NolintFile: a //nolint directive before the package clause
-// suppresses every diagnostic in the file.
-func TestSensitiveArgs_NolintFile(t *testing.T) {
-	a := sensitiveargs.NewAnalyzer(sensitiveargs.Settings{Enabled: true})
-	analysistest.Run(t, analysistest.TestData(), a, "sensitiveargsfixtures/nolintfile")
-}

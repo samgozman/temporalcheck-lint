@@ -6,7 +6,6 @@ import (
 	"go/types"
 	"testing"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
 )
@@ -131,12 +130,12 @@ func TestCheckCall(t *testing.T) {
 	c := &checker{}
 
 	// Not a selector (e.g. a bare f()): returns before any type lookup.
-	c.checkCall(&analysis.Pass{}, nolint.Info{}, &ast.CallExpr{Fun: &ast.Ident{Name: "f"}})
+	c.checkCall(&analysis.Pass{}, &ast.CallExpr{Fun: &ast.Ident{Name: "f"}})
 
 	// Selector, but the selected ident is not in Uses, so it is not a *types.Func.
 	sel := &ast.SelectorExpr{X: &ast.Ident{Name: "pkg"}, Sel: &ast.Ident{Name: "Foo"}}
 	unresolved := &analysis.Pass{TypesInfo: &types.Info{Uses: map[*ast.Ident]types.Object{}}}
-	c.checkCall(unresolved, nolint.Info{}, &ast.CallExpr{Fun: sel})
+	c.checkCall(unresolved, &ast.CallExpr{Fun: sel})
 
 	// Selector resolving to a func that is not an entry point: entryFor returns
 	// false, so checkTarget is never reached.
@@ -144,7 +143,7 @@ func TestCheckCall(t *testing.T) {
 	fnSig := types.NewSignatureType(nil, nil, nil, types.NewTuple(), types.NewTuple(), false)
 	fn := types.NewFunc(token.NoPos, otherPkg, "Foo", fnSig)
 	nonEntry := &analysis.Pass{TypesInfo: &types.Info{Uses: map[*ast.Ident]types.Object{sel.Sel: fn}}}
-	c.checkCall(nonEntry, nolint.Info{}, &ast.CallExpr{Fun: sel})
+	c.checkCall(nonEntry, &ast.CallExpr{Fun: sel})
 }
 
 // TestCheckTargetTooFewArgs covers the defensive arg-count guard, which a
@@ -153,5 +152,5 @@ func TestCheckTargetTooFewArgs(t *testing.T) {
 	pass := &analysis.Pass{TypesInfo: &types.Info{}}
 	c := &checker{}
 	call := &ast.CallExpr{Args: []ast.Expr{&ast.Ident{Name: "ctx"}, &ast.Ident{Name: "opts"}}}
-	c.checkTarget(pass, nolint.Info{}, call, entry{noun: "workflow", isWorkflow: true, targetIdx: 2})
+	c.checkTarget(pass, call, entry{noun: "workflow", isWorkflow: true, targetIdx: 2})
 }

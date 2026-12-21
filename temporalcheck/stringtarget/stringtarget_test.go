@@ -68,18 +68,3 @@ func TestStringTarget_StrictTestsDisabled(t *testing.T) {
 	a := stringtarget.NewAnalyzer(stringtarget.Settings{Enabled: true})
 	analysistest.Run(t, analysistest.TestData(), a, "stringtargetfixtures/testsoff")
 }
-
-// TestStringTarget_Nolint: a //nolint directive naming temporalcheck (or all, or
-// bare) on the call's line suppresses its diagnostic; a directive naming only
-// other linters, or the analyzer name stringtarget, does not.
-func TestStringTarget_Nolint(t *testing.T) {
-	a := stringtarget.NewAnalyzer(stringtarget.Settings{Enabled: true})
-	analysistest.Run(t, analysistest.TestData(), a, "stringtargetfixtures/nolint")
-}
-
-// TestStringTarget_NolintFile: a //nolint directive before the package clause
-// suppresses every diagnostic in the file.
-func TestStringTarget_NolintFile(t *testing.T) {
-	a := stringtarget.NewAnalyzer(stringtarget.Settings{Enabled: true})
-	analysistest.Run(t, analysistest.TestData(), a, "stringtargetfixtures/nolintfile")
-}

@@ -35,17 +35,9 @@ func TestFutureGet_Disabled(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), a, "futuregetfixtures/disabled")
 }
 
-// TestFutureGet_Nolint: a //nolint directive naming temporalcheck (or all, or
-// bare) on the call's line suppresses its diagnostic; a directive naming only
-// other linters, or the analyzer name, does not.
+// TestFutureGet_Nolint: the analyzer reports through //nolint directives and
+// leaves filtering to golangci-lint, so nolintlint sees which ones are used.
 func TestFutureGet_Nolint(t *testing.T) {
 	a := futureget.NewAnalyzer(futureget.Settings{})
 	analysistest.Run(t, analysistest.TestData(), a, "futuregetfixtures/nolint")
-}
-
-// TestFutureGet_NolintFile: a //nolint directive before the package clause
-// suppresses every diagnostic in the file.
-func TestFutureGet_NolintFile(t *testing.T) {
-	a := futureget.NewAnalyzer(futureget.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "futuregetfixtures/nolintfile")
 }

@@ -6,7 +6,6 @@ import (
 	"go/ast"
 	"go/types"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
 )
@@ -111,10 +110,9 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	for _, file := range pass.Files {
-		nolint := nolint.Collect(pass.Fset, file)
 		ast.Inspect(file, func(n ast.Node) bool {
 			if call, ok := n.(*ast.CallExpr); ok {
-				c.checkCall(pass, nolint, call)
+				c.checkCall(pass, call)
 			}
 			return true
 		})
@@ -122,7 +120,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-func (c *checker) checkCall(pass *analysis.Pass, nolint nolint.Info, call *ast.CallExpr) {
+func (c *checker) checkCall(pass *analysis.Pass, call *ast.CallExpr) {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
 		return
@@ -134,20 +132,15 @@ func (c *checker) checkCall(pass *analysis.Pass, nolint nolint.Info, call *ast.C
 		return
 	}
 	if e, ok := entryFor(fn); ok {
-		c.checkExecuteCall(pass, nolint, call, fn, e)
+		c.checkExecuteCall(pass, call, fn, e)
 		return
 	}
 	if c.strictTests && fn.Pkg().Path() == temporalsdk.InternalPkg {
-		c.checkTestCall(pass, nolint, call, fn)
+		c.checkTestCall(pass, call, fn)
 	}
 }
 
-func (c *checker) checkExecuteCall(pass *analysis.Pass, nolint nolint.Info, call *ast.CallExpr, fn *types.Func, e entry) {
-	// Honor //nolint at each diagnostic's own line: arity is reported at the
-	// call's opening paren, a type mismatch at its argument, which may sit on
-	// another line of a multi-line call.
-	pass = suppressing(pass, nolint)
-
+func (c *checker) checkExecuteCall(pass *analysis.Pass, call *ast.CallExpr, fn *types.Func, e entry) {
 	// A spread call can't be matched positionally.
 	if call.Ellipsis.IsValid() {
 		return
@@ -167,16 +160,11 @@ func (c *checker) checkExecuteCall(pass *analysis.Pass, nolint nolint.Info, call
 
 // checkTestCall verifies the matcher arity of OnActivity/OnWorkflow mock setups.
 // Unlike Execute*, matchers must cover ALL parameters including the injected context.
-func (c *checker) checkTestCall(pass *analysis.Pass, nolint nolint.Info, call *ast.CallExpr, fn *types.Func) {
+func (c *checker) checkTestCall(pass *analysis.Pass, call *ast.CallExpr, fn *types.Func) {
 	// Confirm the method is OnActivity/OnWorkflow on TestWorkflowEnvironment,
 	// not an unrelated internal method (e.g. MockCallWrapper.Return/Once).
 	noun, ok := testEntryPoints[fn.Name()]
 	if !ok || !temporalsdk.IsReceiver(fn, temporalsdk.InternalPkg, testEnvType) {
-		return
-	}
-	// The mismatch is reported at the opening paren, so that is the line a
-	// directive must cover.
-	if nolint.SuppressesAt(pass.Fset, call.Lparen) {
 		return
 	}
 
@@ -201,16 +189,4 @@ func (c *checker) checkTestCall(pass *analysis.Pass, nolint nolint.Info, call *a
 		pass.Reportf(call.Lparen, "%s: mock for %s %q expects %d %s (one per parameter), got %d (%s)",
 			fn.Name(), noun, targetName(call.Args[0]), want, argWord(want), got, tagStrictTests)
 	}
-}
-
-// suppressing returns a copy of pass that drops any diagnostic a //nolint
-// directive covers at the diagnostic's own position.
-func suppressing(pass *analysis.Pass, nolint nolint.Info) *analysis.Pass {
-	filtered := *pass
-	filtered.Report = func(d analysis.Diagnostic) {
-		if !nolint.SuppressesAt(pass.Fset, d.Pos) {
-			pass.Report(d)
-		}
-	}
-	return &filtered
 }

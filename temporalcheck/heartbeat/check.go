@@ -10,13 +10,12 @@ import (
 	"strconv"
 
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/ctxflow"
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 )
 
 // check reports an ExecuteActivity call whose options set a HeartbeatTimeout
 // for an activity that never heartbeats. Anything not fully in view (the
 // options, the activity, a call the activity makes) leaves it silent.
-func (p *pkgState) check(nl nolint.Info, fd *ast.FuncDecl, ex ctxflow.Exec) {
+func (p *pkgState) check(fd *ast.FuncDecl, ex ctxflow.Exec) {
 	// A known context is a plain variable or a With*Options call, never one
 	// multi-value call spread over the arguments, so the activity is Args[1].
 	if ex.Kind != ctxflow.Activity || !ex.Known {
@@ -40,9 +39,6 @@ func (p *pkgState) check(nl nolint.Info, fd *ast.FuncDecl, ex ctxflow.Exec) {
 	}
 	fn := staticCallee(p.pass, ast.Unparen(ex.Call.Args[1]))
 	if fn == nil || p.targetVerdict(fn) != never {
-		return
-	}
-	if nl.SuppressesAt(p.pass.Fset, ex.Call.Lparen) {
 		return
 	}
 	p.pass.Reportf(ex.Call.Lparen,

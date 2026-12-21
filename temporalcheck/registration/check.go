@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
 )
@@ -143,14 +142,14 @@ func collect(pass *analysis.Pass) *pkgState {
 		assigns:     map[types.Object]int{},
 		reassigned:  map[types.Object]bool{},
 		seen:        map[types.Object]bool{},
-		nolint:      map[*token.File]nolint.Info{},
+		nolint:      map[*token.File]nolintInfo{},
 		paramMemo:   map[*types.Func]map[int]*paramRegs{},
 		inProgress:  map[*types.Func]bool{},
 		funcs:       map[*types.Func]*ast.FuncDecl{},
 		owned:       map[types.Object]bool{},
 	}
 	for _, file := range pass.Files {
-		p.nolint[pass.Fset.File(file.Pos())] = nolint.Collect(pass.Fset, file)
+		p.nolint[pass.Fset.File(file.Pos())] = collectNolint(pass.Fset, file)
 		for _, decl := range file.Decls {
 			if fd, ok := decl.(*ast.FuncDecl); ok {
 				if fn, ok := pass.TypesInfo.Defs[fd.Name].(*types.Func); ok {

@@ -6,7 +6,6 @@ import (
 	"go/types"
 	"testing"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
 )
@@ -33,7 +32,7 @@ func TestCheckRequireOptions_TooFewArgs(t *testing.T) {
 	}
 
 	c := &checker{requireOptions: true}
-	c.checkRequireOptions(pass, nolint.Info{}, call)
+	c.checkRequireOptions(pass, call)
 }
 
 // namedIn builds a named struct type whose object lives in the given package

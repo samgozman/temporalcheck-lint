@@ -33,18 +33,3 @@ func TestContinueAsNew_Disabled(t *testing.T) {
 	a := continueasnew.NewAnalyzer(continueasnew.Settings{Disabled: true})
 	analysistest.Run(t, analysistest.TestData(), a, "continueasnewfixtures/disabled")
 }
-
-// TestContinueAsNew_Nolint: a //nolint directive naming temporalcheck (or all, or
-// bare) on the call's line suppresses its diagnostic; a directive naming only
-// other linters, or the analyzer name, does not.
-func TestContinueAsNew_Nolint(t *testing.T) {
-	a := continueasnew.NewAnalyzer(continueasnew.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "continueasnewfixtures/nolint")
-}
-
-// TestContinueAsNew_NolintFile: a //nolint directive before the package clause
-// suppresses every diagnostic in the file.
-func TestContinueAsNew_NolintFile(t *testing.T) {
-	a := continueasnew.NewAnalyzer(continueasnew.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "continueasnewfixtures/nolintfile")
-}

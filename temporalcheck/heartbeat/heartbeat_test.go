@@ -53,19 +53,6 @@ func TestDefaultOff(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), a, "heartbeatfixtures/defaultoff")
 }
 
-// TestNolint: a //nolint:temporalcheck on the ExecuteActivity line silences
-// that diagnostic only.
-func TestNolint(t *testing.T) {
-	a := heartbeat.NewAnalyzer(heartbeat.Settings{Enabled: true})
-	analysistest.Run(t, analysistest.TestData(), a, "heartbeatfixtures/nolint")
-}
-
-// TestNolintFile: a directive before the package clause silences the file.
-func TestNolintFile(t *testing.T) {
-	a := heartbeat.NewAnalyzer(heartbeat.Settings{Enabled: true})
-	analysistest.Run(t, analysistest.TestData(), a, "heartbeatfixtures/nolintfile")
-}
-
 // TestClosesFirst: a constant HeartbeatTimeout no shorter than a constant
 // StartToCloseTimeout or ScheduleToCloseTimeout is silent; a shorter one, an
 // unset or non-constant other timeout, or a non-constant HeartbeatTimeout is

@@ -11,7 +11,6 @@ import (
 	"go/types"
 	"strconv"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
 )
@@ -81,10 +80,9 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	for _, file := range pass.Files {
-		nolint := nolint.Collect(pass.Fset, file)
 		ast.Inspect(file, func(n ast.Node) bool {
 			if call, ok := n.(*ast.CallExpr); ok {
-				c.checkCall(pass, nolint, call)
+				c.checkCall(pass, call)
 			}
 			return true
 		})
@@ -92,7 +90,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-func (c *checker) checkCall(pass *analysis.Pass, nolint nolint.Info, call *ast.CallExpr) {
+func (c *checker) checkCall(pass *analysis.Pass, call *ast.CallExpr) {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
 		return
@@ -105,13 +103,13 @@ func (c *checker) checkCall(pass *analysis.Pass, nolint nolint.Info, call *ast.C
 	}
 	if idx, ok := targetIndex(fn); ok {
 		if idx < len(call.Args) {
-			c.report(pass, nolint, call, fn.Name(), call.Args[idx], tagStringTarget)
+			c.report(pass, call, fn.Name(), call.Args[idx], tagStringTarget)
 		}
 		return
 	}
 	// Shape is (target, matchers...): the test-mock target is the first argument.
 	if c.strictTests && testEntryPoints[fn.Name()] && temporalsdk.IsReceiver(fn, temporalsdk.InternalPkg, testEnvType) {
-		c.report(pass, nolint, call, fn.Name(), call.Args[0], tagStrictTests)
+		c.report(pass, call, fn.Name(), call.Args[0], tagStrictTests)
 	}
 }
 
@@ -129,13 +127,9 @@ func targetIndex(fn *types.Func) (int, bool) {
 	return 0, false
 }
 
-// report flags target when it is named by string, after honoring //nolint. The
+// report flags target when it is named by string. The
 // tag distinguishes a production Execute* call from a testsuite mock setup.
-func (c *checker) report(pass *analysis.Pass, nolint nolint.Info, call *ast.CallExpr, entry string, target ast.Expr, tag string) {
-	// Honor //nolint after confirming this is a call we inspect.
-	if nolint.Suppresses(pass.Fset, target) {
-		return
-	}
+func (c *checker) report(pass *analysis.Pass, call *ast.CallExpr, entry string, target ast.Expr, tag string) {
 	if !isStringType(pass.TypesInfo.TypeOf(target)) {
 		return
 	}

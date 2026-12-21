@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-21
+
+### Added
+
+- README: a `workflowid` caveat. A deterministic ID is wrong when the workflow keys
+  external state (a cache, object storage) on its own workflow ID without the run ID,
+  since a later run with the same ID picks up the old run's state; use `allow-in`
+  there, or include the run ID in the external key.
+- README: rollout notes. Build and run the custom binary with one Go toolchain
+  (`GOTOOLCHAIN=go<go.mod version>+auto`, a `Makefile` snippet, and the errors a
+  mismatch produces); measure first runs with `--max-same-issues=0
+  --max-issues-per-linter=0`; `registration` `require-complete` and the other
+  fact-based checks need a whole-tree run, which a `--new-from-rev` pre-commit hook
+  does not give.
+
+### Changed
+
+- Build: golangci-lint is pinned to v2.15.0 (was v2.12.2) in `.custom-gcl.yml`, CI and
+  the README snippets. v2.15.0 reads Go 1.27 export data, so the custom binary builds
+  and runs under current Go without pinning an older toolchain.
+
+### Fixed
+
+- `//nolint:temporalcheck` works with `nolintlint`. The analyzers no longer drop
+  suppressed findings themselves; they report every finding and golangci-lint's nolint
+  processor filters by the plugin name, as for any linter. Before, golangci-lint never
+  saw a suppressed finding, so `nolintlint` with `allow-unused: false` reported every
+  `//nolint:temporalcheck` as unused and `--fix` deleted it, after which the finding
+  came back. Which lines a directive covers is unchanged (golangci-lint's rule, which
+  v0.3.0 already matched). `registration` `require-complete` still reads directives for
+  one thing: its suggested fix leaves out what a silenced registration's workflow
+  executes and rides on a diagnostic that is kept. Standalone runs outside
+  golangci-lint (`singlechecker`, `analysistest`) now report `//nolint`ed findings.
+- `workflowid`: a start ID built from a date or hour bucket is no longer reported.
+  `Format`/`AppendFormat` with a constant layout that has no minute, second or
+  fractional-second component (`"report-" + time.Now().Format("2006-01-02")`,
+  `time.DateOnly`), and `Truncate`/`Round` to a constant duration of at least an hour
+  (`time.Now().Truncate(24 * time.Hour)`), dedupe once per day or hour on purpose,
+  like the calendar fields v0.3.0 already accepted. False-positive guards (kept
+  reporting): the layout is classified by the `time` package itself (two times that
+  differ only below the hour must format the same), so a literal digit Go reads as a
+  minute or second verb counts as fine-grained; non-constant layouts and durations,
+  sub-hour durations, `AppendFormat` onto a buffer that is itself random, and child
+  workflow IDs (which must not change on replay) are still reported.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added
@@ -331,3 +376,9 @@ Initial proof of concept.
   `With*Options`, `Future`/`ChildWorkflowFuture`/`EncodedValue` `.Get`,
   `worker.New`/`worker.Options`, and the `workflow.Go`/`Await`/`NewSelector`/
   `Selector` coroutine entry points signatures.
+
+[Unreleased]: https://github.com/samgozman/temporalcheck-lint/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/samgozman/temporalcheck-lint/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/samgozman/temporalcheck-lint/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/samgozman/temporalcheck-lint/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/samgozman/temporalcheck-lint/releases/tag/v0.1.0

@@ -75,24 +75,6 @@ func TestExecArgs_StrictTestsDisabled(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), a, "temporalcheckfixtures/testsoff")
 }
 
-// TestExecArgs_Nolint: a //nolint directive naming temporalcheck (or all, or
-// bare) on the call's line suppresses its diagnostic; a directive naming only
-// other linters, or the analyzer name execargs, does not. As in golangci-lint,
-// a directive covers its own line (or, alone on the line above, the statement
-// below): one on an argument or closing line of a multi-line call leaves the
-// call checked, and a type mismatch on a later argument line still reports.
-func TestExecArgs_Nolint(t *testing.T) {
-	a := execargs.NewAnalyzer(execargs.Settings{StrictTypes: true})
-	analysistest.Run(t, analysistest.TestData(), a, "temporalcheckfixtures/nolint")
-}
-
-// TestExecArgs_NolintFile: a //nolint directive before the package clause
-// suppresses every diagnostic in the file.
-func TestExecArgs_NolintFile(t *testing.T) {
-	a := execargs.NewAnalyzer(execargs.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "temporalcheckfixtures/nolintfile")
-}
-
 // TestExecArgs_Benign: call shapes the analyzer must ignore -- a non-selector
 // call, a selector into another package, a non-entry-point workflow function,
 // and a zero-parameter activity target -- produce no diagnostics.

@@ -42,12 +42,9 @@ func setup(env *testsuite.TestWorkflowEnvironment) {
 	env.OnActivity(a.Greet, nil)                 // want `OnActivity: mock for activity "Greet" expects 2 arguments \(one per parameter\), got 1 \(strict-tests\)`
 	env.OnWorkflow(ChildWorkflow, nil, nil, nil) // want `OnWorkflow: mock for workflow "ChildWorkflow" expects 2 arguments \(one per parameter\), got 3 \(strict-tests\)`
 
-	// A //nolint directive naming the plugin suppresses the same wrong-arity report.
-	env.OnActivity(a.Greet, nil) //nolint:temporalcheck
-
-	// The report sits at the opening paren: a directive on the receiver's line
-	// of a chained call doesn't reach it, as in golangci-lint.
-	env. //nolint:temporalcheck
+	// The report sits at the opening paren, on the method's line of a chained
+	// call, which is the line a //nolint must sit on.
+	env.
 		OnActivity(a.Greet, nil) // want `OnActivity: mock for activity "Greet" expects 2 arguments`
 
 	// Skipped: a string-named target (stringtarget's job), a spread call, and a

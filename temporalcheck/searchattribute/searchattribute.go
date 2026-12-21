@@ -9,7 +9,6 @@ import (
 	"go/ast"
 	"strings"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/workflowscope"
 	"golang.org/x/tools/go/analysis"
 )
@@ -57,7 +56,6 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		if strings.HasSuffix(pass.Fset.Position(file.Pos()).Filename, "_test.go") {
 			continue
 		}
-		nolint := nolint.Collect(pass.Fset, file)
 		// Only exported top-level functions are treated as workflow entrypoints. A
 		// registered/executed workflow is exported (its worker registration lives in
 		// another package, so the name must be), whereas an unexported function
@@ -70,7 +68,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 			if !ok || !fn.Name.IsExported() || !workflowscope.IsWorkflowFunc(pass, fn.Type) {
 				continue
 			}
-			c.checkWorkflow(pass, nolint, fn)
+			c.checkWorkflow(pass, fn)
 		}
 	}
 	return nil, nil

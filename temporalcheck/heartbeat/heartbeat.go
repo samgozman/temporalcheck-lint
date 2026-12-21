@@ -11,7 +11,6 @@ import (
 	"go/ast"
 
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/ctxflow"
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -55,14 +54,13 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		return nil, nil // without the SDK there is no ExecuteActivity to check
 	}
 	for _, file := range pass.Files {
-		nl := nolint.Collect(pass.Fset, file)
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok || fn.Body == nil {
 				continue
 			}
 			ctxflow.Walk(pass, fn.Body, func(ex ctxflow.Exec) {
-				p.check(nl, fn, ex)
+				p.check(fn, ex)
 			})
 		}
 	}

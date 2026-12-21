@@ -11,7 +11,6 @@ import (
 	"go/types"
 	"sort"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -87,8 +86,9 @@ type pkgState struct {
 	// order lists the worker values in first-seen order so reports are stable.
 	order []types.Object
 	seen  map[types.Object]bool
-	// nolint holds each file's directives, keyed by the file's start position.
-	nolint map[*token.File]nolint.Info
+	// nolint holds each file's //nolint directives, used only to shape the
+	// require-complete fix; every diagnostic is reported regardless.
+	nolint map[*token.File]nolintInfo
 	// paramMemo caches what a function in this package registers on each of its
 	// worker parameters; inProgress breaks recursion.
 	paramMemo  map[*types.Func]map[int]*paramRegs
@@ -205,9 +205,6 @@ func encloses(earlier, later []ast.Node) bool {
 }
 
 func (p *pkgState) reportDuplicate(obj types.Object, r, first *reg, name string, more int) {
-	if p.suppressed(r.node) {
-		return
-	}
 	extra := ""
 	if more > 0 {
 		extra = pluralMore(more)
@@ -225,5 +222,5 @@ func (p *pkgState) reportDuplicate(obj types.Object, r, first *reg, name string,
 
 func (p *pkgState) suppressed(node ast.Node) bool {
 	f := p.pass.Fset.File(node.Pos())
-	return p.nolint[f].Suppresses(p.pass.Fset, node)
+	return p.nolint[f].suppresses(p.pass.Fset, node)
 }

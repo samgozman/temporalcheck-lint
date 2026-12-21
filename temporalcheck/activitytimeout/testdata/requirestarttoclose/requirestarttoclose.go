@@ -33,7 +33,4 @@ func Workflow(ctx workflow.Context) {
 	// Neither timeout: the always-on required-timeout check still fires (and the
 	// sub-rule does not, since ScheduleToClose is absent).
 	_ = workflow.ActivityOptions{TaskQueue: "q"} // want `ActivityOptions sets no required timeout: set StartToCloseTimeout or ScheduleToCloseTimeout, or the activity is rejected at run time \(required-timeout\)`
-
-	// //nolint naming the plugin suppresses the sub-rule diagnostic too.
-	_ = workflow.ActivityOptions{ScheduleToCloseTimeout: time.Hour} //nolint:temporalcheck // bounded elsewhere
 }

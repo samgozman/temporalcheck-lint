@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/types"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
 )
@@ -63,20 +62,13 @@ func entryFor(fn *types.Func) (entry, bool) {
 // top-level non-serializable parameter or return. A target we cannot resolve to a
 // signature -- a string-registered name or any non-function value -- is left
 // alone rather than risk a false positive.
-func (c *checker) checkTarget(pass *analysis.Pass, nolint nolint.Info, call *ast.CallExpr, e entry) {
+func (c *checker) checkTarget(pass *analysis.Pass, call *ast.CallExpr, e entry) {
 	if len(call.Args) <= e.targetIdx {
 		return
 	}
 	target := call.Args[e.targetIdx]
 	sig, ok := pass.TypesInfo.TypeOf(target).(*types.Signature)
 	if !ok {
-		return
-	}
-
-	// Honor //nolint directives ourselves so suppression works the same way in
-	// standalone/analysistest runs, not only under golangci-lint. Checked after
-	// confirming this is a target we resolve, so unrelated calls cost nothing.
-	if nolint.Suppresses(pass.Fset, target) {
 		return
 	}
 

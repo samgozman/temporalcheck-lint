@@ -42,7 +42,26 @@ func shapes(accountID string) []client.StartWorkflowOptions {
 		{ID: strings.Join([]string{accountID, uuid.NewString()}, "-")},      // want `built from uuid\.NewString,`
 		{ID: strings.ReplaceAll("renewal-{id}", "{id}", uuid.NewString())},  // want `built from uuid\.NewString,`
 		{ID: fmt.Sprint(map[string]string{"renewal": uuid.NewString()})},    // want `built from uuid\.NewString,`
-		{ID: "renewal-" + time.Now().Format("2006-01-02")},                  // want `built from time\.Now,`
+	}
+}
+
+// A layout or rounding finer than the hour, or one that isn't constant, still
+// varies between retries.
+func fineBuckets(accountID, layout string, d time.Duration) []client.StartWorkflowOptions {
+	return []client.StartWorkflowOptions{
+		{ID: "renewal-" + time.Now().Format("2006-01-02T15:04")},                // want `built from time\.Now,`
+		{ID: "renewal-" + time.Now().Format("2006-01-02 15:04:05")},             // want `built from time\.Now,`
+		{ID: "renewal-" + time.Now().Format("20060102.000")},                    // want `built from time\.Now,`
+		{ID: "renewal-" + time.Now().Format(time.Kitchen)},                      // want `built from time\.Now,`
+		{ID: "renewal-" + time.Now().Format("v4-2006")},                         // want `built from time\.Now,`
+		{ID: "renewal-" + time.Now().Format(layout)},                            // want `built from time\.Now,`
+		{ID: string(time.Now().AppendFormat(nil, time.RFC3339))},                // want `built from time\.Now,`
+		{ID: string(time.Now().AppendFormat([]byte(uuid.NewString()), "2006"))}, // want `built from uuid\.NewString,`
+		{ID: time.Now().Truncate(time.Minute).Format(time.RFC3339)},             // want `built from time\.Now,`
+		{ID: time.Now().Round(59 * time.Minute).Format(time.RFC3339)},           // want `built from time\.Now,`
+		{ID: time.Now().Truncate(d).Format(time.RFC3339)},                       // want `built from time\.Now,`
+		{ID: time.Time.Format(time.Now(), time.RFC3339)},                        // want `built from time\.Now,`
+		{ID: accountID + uuid.Must(uuid.NewRandom()).String()},                  // want `built from uuid\.NewRandom,`
 	}
 }
 
@@ -85,6 +104,8 @@ func ParentWorkflow(ctx workflow.Context, orderID string) error {
 	})
 	// A calendar bucket is no excuse in a child ID: a later replay builds another.
 	_ = workflow.ChildWorkflowOptions{WorkflowID: fmt.Sprintf("audit-%s-%d", orderID, time.Now().Hour())} // want `ChildWorkflowOptions\.WorkflowID is built from time\.Now,`
+	// A child ID gets no bucket pass: any wall-clock value can differ on replay.
+	_ = workflow.ChildWorkflowOptions{WorkflowID: time.Now().Truncate(24 * time.Hour).Format(time.DateOnly)} // want `ChildWorkflowOptions\.WorkflowID is built from time\.Now,`
 	cwo := &workflow.ChildWorkflowOptions{TaskQueue: "ledger"}
 	cwo.WorkflowID = uuid.NewString() // want `ChildWorkflowOptions\.WorkflowID is built from uuid\.NewString`
 	return workflow.ExecuteChildWorkflow(cctx, ChildWorkflow).Get(cctx, nil)

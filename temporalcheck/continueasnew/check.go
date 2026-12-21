@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/types"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
 )
@@ -18,8 +17,8 @@ const (
 )
 
 // checkDiscarded reports call when it is workflow.NewContinueAsNewError and its
-// result is being thrown away, after honoring //nolint.
-func (c *checker) checkDiscarded(pass *analysis.Pass, nolint nolint.Info, call *ast.CallExpr) {
+// result is being thrown away.
+func (c *checker) checkDiscarded(pass *analysis.Pass, call *ast.CallExpr) {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
 		return
@@ -29,13 +28,6 @@ func (c *checker) checkDiscarded(pass *analysis.Pass, nolint nolint.Info, call *
 	// workflow package still matches.
 	fn, _ := pass.TypesInfo.Uses[sel.Sel].(*types.Func)
 	if !isContinueAsNewError(fn) {
-		return
-	}
-
-	// Honor //nolint directives ourselves so suppression works the same way in
-	// standalone/analysistest runs, not only under golangci-lint. Checked after
-	// confirming this is a call we flag, so unrelated calls cost nothing.
-	if nolint.Suppresses(pass.Fset, call) {
 		return
 	}
 

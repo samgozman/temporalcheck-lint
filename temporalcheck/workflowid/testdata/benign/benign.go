@@ -65,6 +65,33 @@ func buckets(ctx context.Context, c client.Client, req ChargeRequest) {
 	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: fmt.Sprint(time.Time.Hour(time.Now()))}, ChargeWorkflow, req)
 }
 
+// A date-only or hour layout, or a time truncated or rounded to an hour or
+// more, dedupes every start in that hour or day on purpose.
+func dateBuckets(ctx context.Context, c client.Client, req ChargeRequest) {
+	const reportLayout = "2006-01-02"
+	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "report-" + time.Now().Format("2006-01-02")}, ChargeWorkflow, req)
+	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "report-" + time.Now().UTC().Format(time.DateOnly)}, ChargeWorkflow, req)
+	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "report-" + time.Now().Format(reportLayout)}, ChargeWorkflow, req)
+	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "report-" + time.Now().Format("2006010215 MST")}, ChargeWorkflow, req)
+	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "report-" + time.Now().Format("Jan 2, 2006 3PM")}, ChargeWorkflow, req)
+	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "report-" + time.Time.Format(time.Now(), "2006-01")}, ChargeWorkflow, req)
+	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: string(time.Now().AppendFormat([]byte("report-"), "2006-01-02"))}, ChargeWorkflow, req)
+	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: time.Now().Truncate(24 * time.Hour).Format(time.RFC3339)}, ChargeWorkflow, req)
+	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: fmt.Sprint(time.Now().Truncate(time.Hour).Unix())}, ChargeWorkflow, req)
+	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: time.Now().Round(time.Hour).String()}, ChargeWorkflow, req)
+	day := time.Now().Truncate(24 * time.Hour)
+	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "report-" + day.Format(time.RFC3339)}, ChargeWorkflow, req)
+	// A helper's result is not followed, so a start-of-day helper is fine.
+	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "report-" + startOfDay(time.Now()).Format(time.RFC3339)}, ChargeWorkflow, req)
+	now := time.Now()
+	c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "report-" + time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).Format(time.RFC3339)}, ChargeWorkflow, req)
+}
+
+func startOfDay(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
+}
+
 // workflow.Now is replay-safe and changes per parent run just like the SDK's
 // default child ID, so a child ID built from it is no worse than leaving it
 // empty.

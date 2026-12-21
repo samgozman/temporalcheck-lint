@@ -27,7 +27,6 @@ The plugin is a thin registration shell around one analyzer per check. New check
 - [`temporalcheck/plugin.go`](temporalcheck/plugin.go) — registers the plugin and maps the `settings:` block onto each analyzer. `BuildAnalyzers` is where new analyzers are added.
 - [`temporalcheck/execargs/`](temporalcheck/execargs) — the template analyzer (see below).
 - [`temporalcheck/internal/`](temporalcheck/internal) — shared infrastructure:
-  - `nolint/` — `//nolint` directive parsing and suppression.
   - `temporalsdk/` — SDK import-path constants and `go/types` matchers.
   - `workflowscope/` — workflow-function detection (used by `workflowstate`, `workflowlogger`).
   - `sdkstub/` — the shared SDK stub for test fixtures.
@@ -91,7 +90,6 @@ temporalcheck-lint/
 │   ├── workflowid/               # flag random or time-based workflow IDs
 │   ├── heartbeat/                # flag a HeartbeatTimeout on an activity that never heartbeats
 │   └── internal/
-│       ├── nolint/               # //nolint directive handling
 │       ├── temporalsdk/          # SDK import-path constants and type matchers
 │       ├── workflowscope/        # workflow-function detection
 │       ├── ctxflow/              # per-function flow of With*Options onto contexts

@@ -50,9 +50,6 @@ cross-cutting infrastructure factored into shared `internal/` packages:
   only that check's **domain logic**.
 - `temporalcheck/internal/` — code genuinely shared by every analyzer, so it is not
   copied into each:
-  - `nolint/` — `//nolint` directive parsing and suppression (`Collect` +
-    `Info.Suppresses`). The suppression set is identical for every analyzer
-    (golangci-lint knows the whole plugin as `temporalcheck`), so it lives here once.
   - `temporalsdk/` — the SDK import-path constants (`WorkflowPkg`, `InternalPkg`,
     `ClientPkg`, …) and the pure `go/types` matchers (`Named`, `IsWorkflowContext`,
     `IsReceiver`, `Deref`, `SkipCount`) that recognize the SDK.
@@ -74,6 +71,19 @@ fixtures via one shared local stub (`temporalcheck/internal/sdkstub/`, a separat
 module pulled in by each `testdata/go.mod` via `replace go.temporal.io/sdk =>
 ../../internal/sdkstub`), and the `conformance/` module asserts at compile time that
 the stub still matches the real SDK's signatures.
+
+### `//nolint` is golangci-lint's job, never an analyzer's
+
+Analyzers report every finding and never read `//nolint` to drop one.
+golangci-lint's nolint processor filters plugin diagnostics by the plugin name
+(**`temporalcheck`**, or bare/`all`; never an analyzer name) and records which
+directives it used. An analyzer that suppressed by itself would hide the finding
+from golangci-lint, so `nolintlint` (`allow-unused: false`) would call the directive
+unused and `--fix` would delete it, bringing the finding back. The one reader of
+directives is `registration/nolint.go`, and only to keep the `require-complete`
+suggested fix from registering what a silenced workflow executes and to attach the
+fix to a diagnostic that survives. In `analysistest` nothing is filtered, so a
+fixture line carrying `//nolint` still needs its `// want`.
 
 ### Gotcha: the SDK re-exports option/config *types* as aliases from `internal`
 
@@ -117,8 +127,7 @@ When adding a Temporal check, mirror this structure: a sibling package next to
 `plugin.go`.
 
 Each analyzer owns its **domain logic**, but anything genuinely shared lives in the
-`internal/` packages rather than being copied — `//nolint` suppression
-(`internal/nolint`), SDK recognition (`internal/temporalsdk`), workflow discovery
+`internal/` packages rather than being copied — SDK recognition (`internal/temporalsdk`), workflow discovery
 (`internal/workflowscope`), options-to-context flow (`internal/ctxflow`), and the
 test stub (`internal/sdkstub`). Reach for those
 first; only add a new shared helper when two analyzers would otherwise duplicate it.
@@ -127,10 +136,8 @@ Within the package, follow the same separation of concerns:
 
 - `execargs.go` — the `Settings` struct, `NewAnalyzer`, and the `checker` type that
   threads settings through the walk (no package-level mutable state). `run` walks
-  the AST and `checkCall` does call dispatch: confirm the callee, honor `//nolint`
-  via `nolint.Collect`/`Info.Suppresses`, bail on shapes we can't resolve, then hand
-  off. (golangci-lint exposes the plugin as **`temporalcheck`**, so that, or
-  bare/`all`, is the name a `//nolint` directive must use — not the analyzer name.)
+  the AST and `checkCall` does call dispatch: confirm the callee, bail on shapes we
+  can't resolve, then hand off.
 - `check.go` — the actual matching logic and any pure helpers specific to this check
   (the generic `go/types` matchers come from `internal/temporalsdk`).
 

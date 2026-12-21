@@ -7,7 +7,6 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
 )
@@ -25,7 +24,7 @@ var upsertFuncs = map[string]bool{
 
 // checkWorkflow reports each configured attribute required by fn's params struct
 // that fn's body never upserts.
-func (c *checker) checkWorkflow(pass *analysis.Pass, nolint nolint.Info, fn *ast.FuncDecl) {
+func (c *checker) checkWorkflow(pass *analysis.Pass, fn *ast.FuncDecl) {
 	required := c.requiredAttrs(pass, fn.Type)
 	if len(required) == 0 {
 		return
@@ -36,13 +35,6 @@ func (c *checker) checkWorkflow(pass *analysis.Pass, nolint nolint.Info, fn *ast
 	// held in a variable) may well set the required attribute; suppress rather than
 	// risk a false positive.
 	if opaque {
-		return
-	}
-
-	// The diagnostic is anchored to the signature, so a //nolint on that line (the
-	// plugin is "temporalcheck") suppresses it. Checked once, after we know the
-	// workflow is a candidate.
-	if nolint.Suppresses(pass.Fset, fn.Name) {
 		return
 	}
 

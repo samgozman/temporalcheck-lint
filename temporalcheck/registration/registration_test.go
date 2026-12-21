@@ -44,19 +44,6 @@ func TestDisabled(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), a, "registrationfixtures/disabled")
 }
 
-// TestNolint: a //nolint:temporalcheck on the second registration's line
-// silences that diagnostic only.
-func TestNolint(t *testing.T) {
-	a := registration.NewAnalyzer(registration.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "registrationfixtures/nolint")
-}
-
-// TestNolintFile: a directive before the package clause silences the file.
-func TestNolintFile(t *testing.T) {
-	a := registration.NewAnalyzer(registration.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "registrationfixtures/nolintfile")
-}
-
 // complete runs the analyzer with the opt-in completeness check on.
 func complete() *analysis.Analyzer {
 	return registration.NewAnalyzer(registration.Settings{RequireComplete: true})
@@ -106,10 +93,11 @@ func TestCompleteViaHelper(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), complete(), "registrationfixtures/complete/viahelper", "registrationfixtures/complete/viahelper/setup")
 }
 
-// TestCompleteNolint: a //nolint:temporalcheck on the registration line
-// silences its completeness diagnostics.
+// TestCompleteNolint: a //nolint:temporalcheck on a registration line does not
+// stop the diagnostic (golangci-lint filters it), but the suggested fix leaves
+// out what that workflow executes and is attached to a diagnostic that stays.
 func TestCompleteNolint(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), complete(), "registrationfixtures/complete/nolint")
+	analysistest.RunWithSuggestedFixes(t, analysistest.TestData(), complete(), "registrationfixtures/complete/nolint")
 }
 
 // TestCompleteOff: with RequireComplete off (the default) nothing about

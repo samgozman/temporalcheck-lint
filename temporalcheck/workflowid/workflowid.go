@@ -10,7 +10,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
 )
@@ -68,13 +67,12 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		if strings.HasSuffix(pass.Fset.Position(file.Pos()).Filename, "_test.go") {
 			continue
 		}
-		nl := nolint.Collect(pass.Fset, file)
 		for _, decl := range file.Decls {
 			fd, isFunc := decl.(*ast.FuncDecl)
 			if isFunc && c.allowed(funcName(fd)) {
 				continue
 			}
-			s := &scope{pass: pass, nolint: nl, locals: declLocals(pass, decl)}
+			s := &scope{pass: pass, locals: declLocals(pass, decl)}
 			ast.Inspect(decl, s.visit)
 		}
 	}
@@ -139,8 +137,7 @@ func declLocals(pass *analysis.Pass, decl ast.Decl) map[types.Object]ast.Expr {
 
 // scope is one top-level declaration being walked.
 type scope struct {
-	pass   *analysis.Pass
-	nolint nolint.Info
+	pass *analysis.Pass
 	// locals maps each variable of the enclosing function that is assigned
 	// exactly once to the expression it is assigned.
 	locals map[types.Object]ast.Expr
@@ -204,7 +201,7 @@ func (s *scope) assignedField(lhs ast.Expr) (idFieldInfo, bool) {
 func (s *scope) check(field idFieldInfo, value ast.Expr) {
 	t := &trace{scope: s, field: field, seen: map[types.Object]bool{}}
 	src, via := t.source(value)
-	if src == "" || s.nolint.Suppresses(s.pass.Fset, value) {
+	if src == "" {
 		return
 	}
 	through := ""
