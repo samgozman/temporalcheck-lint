@@ -7,7 +7,6 @@ package workeroptions
 import (
 	"go/ast"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -42,16 +41,15 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	for _, file := range pass.Files {
-		nolint := nolint.Collect(pass.Fset, file)
 		ast.Inspect(file, func(n ast.Node) bool {
 			switch node := n.(type) {
 			case *ast.CompositeLit:
 				// worker-panic: any worker.Options literal, anywhere.
-				c.checkPanic(pass, nolint, node)
+				c.checkPanic(pass, node)
 			case *ast.CallExpr:
 				// require-options: the worker.Options literal passed to worker.New.
 				if c.requireOptions {
-					c.checkRequireOptions(pass, nolint, node)
+					c.checkRequireOptions(pass, node)
 				}
 			}
 			return true

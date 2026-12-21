@@ -9,7 +9,6 @@ import (
 	"go/token"
 	"go/types"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
 )
@@ -57,17 +56,16 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	for _, file := range pass.Files {
-		nolint := nolint.Collect(pass.Fset, file)
 		ast.Inspect(file, func(n ast.Node) bool {
 			switch s := n.(type) {
 			case *ast.ExprStmt:
 				if call, ok := s.X.(*ast.CallExpr); ok {
-					c.checkDiscarded(pass, nolint, call)
+					c.checkDiscarded(pass, call)
 				}
 			case *ast.AssignStmt:
 				if s.Tok == token.ASSIGN && len(s.Lhs) == 1 && len(s.Rhs) == 1 && isBlank(s.Lhs[0]) {
 					if call, ok := s.Rhs[0].(*ast.CallExpr); ok {
-						c.checkDiscarded(pass, nolint, call)
+						c.checkDiscarded(pass, call)
 					}
 				}
 			}
@@ -78,8 +76,8 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 }
 
 // checkDiscarded reports call when it is a With*Options entry point whose result
-// is being thrown away, after honoring //nolint.
-func (c *checker) checkDiscarded(pass *analysis.Pass, nolint nolint.Info, call *ast.CallExpr) {
+// is being thrown away.
+func (c *checker) checkDiscarded(pass *analysis.Pass, call *ast.CallExpr) {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
 		return
@@ -91,11 +89,6 @@ func (c *checker) checkDiscarded(pass *analysis.Pass, nolint nolint.Info, call *
 		return
 	}
 	if fn.Pkg().Path() != temporalsdk.WorkflowPkg || !entryPoints[fn.Name()] {
-		return
-	}
-
-	// Honor //nolint after confirming this is a call we flag.
-	if nolint.Suppresses(pass.Fset, call) {
 		return
 	}
 

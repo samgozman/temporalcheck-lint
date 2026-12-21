@@ -7,7 +7,6 @@ package workflowlogger
 import (
 	"go/ast"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/workflowscope"
 	"golang.org/x/tools/go/analysis"
 )
@@ -44,9 +43,8 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	for _, file := range pass.Files {
-		nolint := nolint.Collect(pass.Fset, file)
 		workflowscope.Walk(pass, file, func(body *ast.BlockStmt) {
-			c.reportLogging(pass, nolint, body)
+			c.reportLogging(pass, body)
 		})
 	}
 	return nil, nil

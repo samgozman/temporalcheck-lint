@@ -321,7 +321,9 @@ _ = workflow.ExecuteActivity(ctx, a.Greet) //nolint:temporalcheck // registered 
 package worker
 ```
 
-A directive naming only other linters (`//nolint:gocritic`) does not suppress this plugin. To disable an analyzer project-wide, use its `disabled` setting.
+A bare `//nolint` or `//nolint:all` works too. A directive naming only other linters (`//nolint:gocritic`) or an analyzer (`//nolint:futureget`) does not suppress this plugin; golangci-lint only logs `Found unknown linters in //nolint directives` for the latter. To disable an analyzer project-wide, use its `disabled` setting.
+
+golangci-lint does the filtering, the same as for its built-in linters, so `nolintlint` with `allow-unused: false` reports a `//nolint:temporalcheck` that no longer covers a finding, and leaves alone one that does. (Before v0.3.1 the analyzers dropped suppressed findings themselves, so `nolintlint` called every such directive unused and `--fix` deleted it.)
 
 A directive covers the same lines it does for any golangci-lint linter:
 

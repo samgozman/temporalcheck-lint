@@ -83,14 +83,6 @@ func TestAliases(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), a, "searchattributefixtures/aliases")
 }
 
-// TestNolint: a //nolint directive naming temporalcheck (or all, or bare) on the
-// workflow's signature line suppresses its diagnostic; a directive naming only
-// another linter, or the analyzer name, does not.
-func TestNolint(t *testing.T) {
-	a := searchattribute.NewAnalyzer(searchattribute.Settings{Enabled: true, Attributes: attrs})
-	analysistest.Run(t, analysistest.TestData(), a, "searchattributefixtures/nolint")
-}
-
 // TestDisabled: with Enabled off (the default), the analyzer reports nothing even
 // on an obvious missing upsert.
 func TestDisabled(t *testing.T) {

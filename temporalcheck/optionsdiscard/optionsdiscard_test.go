@@ -33,18 +33,3 @@ func TestOptionsDiscard_Disabled(t *testing.T) {
 	a := optionsdiscard.NewAnalyzer(optionsdiscard.Settings{Disabled: true})
 	analysistest.Run(t, analysistest.TestData(), a, "optionsdiscardfixtures/disabled")
 }
-
-// TestOptionsDiscard_Nolint: a //nolint directive naming temporalcheck (or all,
-// or bare) on the call's line suppresses its diagnostic; a directive naming only
-// other linters, or the analyzer name, does not.
-func TestOptionsDiscard_Nolint(t *testing.T) {
-	a := optionsdiscard.NewAnalyzer(optionsdiscard.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "optionsdiscardfixtures/nolint")
-}
-
-// TestOptionsDiscard_NolintFile: a //nolint directive before the package clause
-// suppresses every diagnostic in the file.
-func TestOptionsDiscard_NolintFile(t *testing.T) {
-	a := optionsdiscard.NewAnalyzer(optionsdiscard.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "optionsdiscardfixtures/nolintfile")
-}

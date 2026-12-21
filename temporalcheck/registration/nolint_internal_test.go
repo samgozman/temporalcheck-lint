@@ -1,4 +1,4 @@
-package nolint
+package registration
 
 import (
 	"go/ast"
@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestDirective(t *testing.T) {
+func TestNolintDirective(t *testing.T) {
 	tests := []struct {
 		name string
 		text string
@@ -29,15 +29,15 @@ func TestDirective(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := directive(tt.text); got != tt.want {
-				t.Errorf("directive(%q) = %v, want %v", tt.text, got, tt.want)
+			if got := nolintDirective(tt.text); got != tt.want {
+				t.Errorf("nolintDirective(%q) = %v, want %v", tt.text, got, tt.want)
 			}
 		})
 	}
 }
 
-// parseFile parses src and returns its fset and AST, failing the test on error.
-func parseFile(t *testing.T, src string) (*token.FileSet, *ast.File) {
+// parseNolintFile parses src and returns its fset and AST, failing the test on error.
+func parseNolintFile(t *testing.T, src string) (*token.FileSet, *ast.File) {
 	t.Helper()
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "src.go", src, parser.ParseComments)
@@ -47,7 +47,7 @@ func parseFile(t *testing.T, src string) (*token.FileSet, *ast.File) {
 	return fset, file
 }
 
-func TestCollectAndSuppresses(t *testing.T) {
+func TestNolintCollectAndSuppresses(t *testing.T) {
 	const src = `package p
 
 // an ordinary comment that is not a directive
@@ -62,8 +62,8 @@ func multi(
 	_ = x
 }
 `
-	fset, file := parseFile(t, src)
-	info := Collect(fset, file)
+	fset, file := parseNolintFile(t, src)
+	info := collectNolint(fset, file)
 
 	// Locate the three calls by name.
 	calls := map[string]ast.Node{}
@@ -76,10 +76,10 @@ func multi(
 		return true
 	})
 
-	if !info.Suppresses(fset, calls["g"]) {
+	if !info.suppresses(fset, calls["g"]) {
 		t.Error("g() should be suppressed by trailing //nolint:temporalcheck")
 	}
-	if info.Suppresses(fset, calls["h"]) {
+	if info.suppresses(fset, calls["h"]) {
 		t.Error("h() should not be suppressed")
 	}
 }
@@ -89,7 +89,7 @@ func multi(
 // the line above a node starting in the same column covers that node. A
 // directive inside a multi-line call (an argument line, the closing line)
 // covers that line only, never the call around it.
-func TestSuppressesLines(t *testing.T) {
+func TestNolintSuppressesLines(t *testing.T) {
 	const src = `package p
 
 func argLine() {
@@ -135,8 +135,8 @@ func indented() {
 	outer(1)
 }
 `
-	fset, file := parseFile(t, src)
-	info := Collect(fset, file)
+	fset, file := parseNolintFile(t, src)
+	info := collectNolint(fset, file)
 
 	calls := map[string][]*ast.CallExpr{}
 	ast.Inspect(file, func(n ast.Node) bool {
@@ -168,26 +168,26 @@ func indented() {
 	}
 	for _, tt := range tests {
 		call := calls[tt.fn][tt.idx]
-		if got := info.Suppresses(fset, call); got != tt.want {
+		if got := info.suppresses(fset, call); got != tt.want {
 			t.Errorf("%s call %d: Suppresses = %v, want %v", tt.fn, tt.idx, got, tt.want)
 		}
 	}
 
 	// An argument on its own line is covered by a directive on that line.
 	arg := calls["argLine"][0].Args[0]
-	if !info.SuppressesAt(fset, arg.Pos()) {
+	if !info.suppressesAt(fset, arg.Pos()) {
 		t.Error("argument on the directive's line should be suppressed")
 	}
 }
 
-func TestFileSuppressed(t *testing.T) {
+func TestNolintFileSuppressed(t *testing.T) {
 	const src = `//nolint:temporalcheck
 package p
 
 func f() { g() }
 `
-	fset, file := parseFile(t, src)
-	info := Collect(fset, file)
+	fset, file := parseNolintFile(t, src)
+	info := collectNolint(fset, file)
 
 	var call ast.Node
 	ast.Inspect(file, func(n ast.Node) bool {
@@ -197,7 +197,7 @@ func f() { g() }
 		return true
 	})
 
-	if !info.Suppresses(fset, call) {
+	if !info.suppresses(fset, call) {
 		t.Error("a directive before the package clause should suppress the whole file")
 	}
 }

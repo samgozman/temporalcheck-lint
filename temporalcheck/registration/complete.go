@@ -461,9 +461,7 @@ func (p *pkgState) checkComplete(obj types.Object) {
 			if e.Kind == execChild && (openWorkflows || workflows[e.Name]) {
 				continue
 			}
-			if !p.suppressed(r.node) {
-				missing = append(missing, missingExec{r, e})
-			}
+			missing = append(missing, missingExec{r, e})
 		}
 	}
 	p.reportMissing(obj, missing, all)
@@ -496,7 +494,17 @@ func (r *reg) execList(p *pkgState) []execInfo {
 // once and two insertions never land on the same spot from different
 // diagnostics.
 func (p *pkgState) reportMissing(obj types.Object, missing []missingExec, all []*reg) {
-	fix, covers := p.combinedFix(obj, missing, all)
+	// Every registration is reported and golangci-lint drops the ones a
+	// //nolint covers. The fix is the one place the directive matters here:
+	// it must not register what a silenced workflow executes, and it must ride
+	// on a diagnostic that survives, or the remaining ones lose it.
+	var fixable []missingExec
+	for _, m := range missing {
+		if !p.suppressed(m.r.node) {
+			fixable = append(fixable, m)
+		}
+	}
+	fix, covers := p.combinedFix(obj, fixable, all)
 	attached := false
 	var order []*reg
 	byReg := map[*reg][]execInfo{}
@@ -514,7 +522,7 @@ func (p *pkgState) reportMissing(obj types.Object, missing []missingExec, all []
 		}
 		d := analysis.Diagnostic{Pos: r.node.Pos(), Message: missingMessage(r.label, wf+r.origin(), quote(obj.Name()), execs)}
 		for _, e := range execs {
-			if !attached && covers[execKey(e)] {
+			if !attached && !p.suppressed(r.node) && covers[execKey(e)] {
 				d.SuggestedFixes = []analysis.SuggestedFix{fix}
 				attached = true
 			}

@@ -6,7 +6,6 @@ import (
 	"go/types"
 	"testing"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
 )
@@ -144,5 +143,5 @@ func TestCheckTargetTooFewArgs(t *testing.T) {
 	// targetIdx 2 but only two arguments: the guard returns before any type work,
 	// so the empty TypesInfo is never consulted.
 	call := &ast.CallExpr{Args: []ast.Expr{&ast.Ident{Name: "ctx"}, &ast.Ident{Name: "opts"}}}
-	c.checkTarget(pass, nolint.Info{}, call, entry{noun: "workflow", isWorkflow: true, targetIdx: 2})
+	c.checkTarget(pass, call, entry{noun: "workflow", isWorkflow: true, targetIdx: 2})
 }

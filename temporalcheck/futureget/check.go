@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/types"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
 )
@@ -29,8 +28,8 @@ var receiverTypes = map[string][]string{
 var errorType = types.Universe.Lookup("error").Type()
 
 // checkDiscarded reports call when it is a .Get on one of the Temporal receiver
-// types whose returned error is being thrown away, after honoring //nolint.
-func (c *checker) checkDiscarded(pass *analysis.Pass, nolint nolint.Info, call *ast.CallExpr) {
+// types whose returned error is being thrown away.
+func (c *checker) checkDiscarded(pass *analysis.Pass, call *ast.CallExpr) {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok || sel.Sel.Name != "Get" {
 		return
@@ -50,13 +49,6 @@ func (c *checker) checkDiscarded(pass *analysis.Pass, nolint nolint.Info, call *
 	// signature change (or a receiver type whose Get shape differs) reporting a
 	// nonexistent error.
 	if returnsError(pass.TypesInfo.TypeOf(call.Fun)) {
-		// Honor //nolint directives ourselves so suppression works the same way in
-		// standalone/analysistest runs, not only under golangci-lint. Checked after
-		// confirming this is a call we flag, so unrelated calls cost nothing.
-		if nolint.Suppresses(pass.Fset, call) {
-			return
-		}
-
 		pass.Reportf(call.Pos(),
 			"Get: the returned error from %s.Get is discarded; check it or assign it to a variable you inspect (%s)",
 			typeName, tagFutureGet)

@@ -1,10 +1,11 @@
-// Package nolint honors //nolint directives for the temporalcheck plugin's analyzers.
-// Each analyzer applies suppression itself so it behaves identically in standalone
-// analysistest runs (where golangci-lint filtering doesn't happen).
-//
-// golangci-lint exposes the whole plugin as "temporalcheck", so a bare //nolint,
-// //nolint:all, or //nolint:temporalcheck suppresses any of its analyzers.
-package nolint
+// This file reads //nolint directives for one purpose only: to shape the
+// require-complete suggested fix (see reportMissing). No analyzer drops a
+// diagnostic itself; golangci-lint's nolint processor filters every
+// temporalcheck diagnostic, which keeps nolintlint's unused-directive check
+// accurate. golangci-lint knows the whole plugin as "temporalcheck", so a
+// bare //nolint, //nolint:all or //nolint:temporalcheck covers any analyzer.
+
+package registration
 
 import (
 	"go/ast"
@@ -15,8 +16,8 @@ import (
 // pluginName is the name a //nolint list must use to suppress this plugin.
 const pluginName = "temporalcheck"
 
-// directive reports whether text is a //nolint directive that suppresses this plugin.
-func directive(text string) bool {
+// nolintDirective reports whether text is a //nolint directive that suppresses this plugin.
+func nolintDirective(text string) bool {
 	if !strings.HasPrefix(text, "//nolint") {
 		return false
 	}
@@ -45,9 +46,9 @@ func directive(text string) bool {
 	return false
 }
 
-// Info records where suppressing directives appear in a file.
-// The zero value suppresses nothing; obtain a populated value from Collect.
-type Info struct {
+// nolintInfo records where suppressing directives appear in a file.
+// The zero value suppresses nothing; obtain a populated value from collectNolint.
+type nolintInfo struct {
 	fileSuppressed bool       // a directive before the package clause suppresses the whole file
 	spans          []lineSpan // line ranges a directive covers
 }
@@ -55,21 +56,20 @@ type Info struct {
 // lineSpan is an inclusive range of lines.
 type lineSpan struct{ from, to int }
 
-// Collect scans the file's comments for suppressing directives and works out
+// collectNolint scans the file's comments for suppressing directives and works out
 // the lines each one covers, the way golangci-lint does: a directive covers
 // its own line, and a directive on the line above a node that starts in the
 // same column (a statement or declaration under its own //nolint line) covers
 // that whole node. A directive on an argument line or after a closing paren
 // covers that line only, not the call around it. Matching golangci-lint
-// matters because the analyzers suppress before golangci-lint sees anything:
-// a broader rule here would hide diagnostics golangci-lint would have kept.
-func Collect(fset *token.FileSet, file *ast.File) Info {
-	info := Info{}
+// matters because the fix is built for the diagnostics it will keep.
+func collectNolint(fset *token.FileSet, file *ast.File) nolintInfo {
+	info := nolintInfo{}
 	type directivePos struct{ line, col int }
 	var directives []directivePos
 	for _, group := range file.Comments {
 		for _, c := range group.List {
-			if !directive(c.Text) {
+			if !nolintDirective(c.Text) {
 				continue
 			}
 			pos := fset.Position(c.Pos())
@@ -98,15 +98,15 @@ func Collect(fset *token.FileSet, file *ast.File) Info {
 	return info
 }
 
-// Suppresses reports whether a directive covers a diagnostic reported at the
+// suppresses reports whether a directive covers a diagnostic reported at the
 // start of node.
-func (info Info) Suppresses(fset *token.FileSet, node ast.Node) bool {
-	return info.SuppressesAt(fset, node.Pos())
+func (info nolintInfo) suppresses(fset *token.FileSet, node ast.Node) bool {
+	return info.suppressesAt(fset, node.Pos())
 }
 
-// SuppressesAt reports whether a directive covers a diagnostic reported at
+// suppressesAt reports whether a directive covers a diagnostic reported at
 // pos: the whole file is suppressed, or pos is on a line a directive covers.
-func (info Info) SuppressesAt(fset *token.FileSet, pos token.Pos) bool {
+func (info nolintInfo) suppressesAt(fset *token.FileSet, pos token.Pos) bool {
 	if info.fileSuppressed {
 		return true
 	}

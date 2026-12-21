@@ -36,18 +36,3 @@ func TestWorkflowState_Disabled(t *testing.T) {
 	a := workflowstate.NewAnalyzer(workflowstate.Settings{Disabled: true})
 	analysistest.Run(t, analysistest.TestData(), a, "workflowstatefixtures/disabled")
 }
-
-// TestWorkflowState_Nolint: a //nolint directive naming temporalcheck (or all,
-// or bare) on the mutation's line suppresses its diagnostic; a directive naming
-// only other linters, or the analyzer name, does not.
-func TestWorkflowState_Nolint(t *testing.T) {
-	a := workflowstate.NewAnalyzer(workflowstate.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "workflowstatefixtures/nolint")
-}
-
-// TestWorkflowState_NolintFile: a //nolint directive before the package clause
-// suppresses every diagnostic in the file.
-func TestWorkflowState_NolintFile(t *testing.T) {
-	a := workflowstate.NewAnalyzer(workflowstate.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "workflowstatefixtures/nolintfile")
-}

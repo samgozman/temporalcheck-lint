@@ -6,7 +6,6 @@ import (
 	"go/types"
 	"testing"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -134,7 +133,7 @@ func TestCheckExecuteCallTooFewArgs(t *testing.T) {
 	c := &checker{}
 	// targetIdx 2 but only two arguments: ctx and options, no target.
 	call := &ast.CallExpr{Fun: &ast.Ident{Name: "f"}, Args: []ast.Expr{&ast.Ident{Name: "ctx"}, &ast.Ident{Name: "opts"}}}
-	c.checkExecuteCall(pass, nolint.Info{}, call, nil, entry{noun: "workflow", kind: kindWorkflow, targetIdx: 2})
+	c.checkExecuteCall(pass, call, nil, entry{noun: "workflow", kind: kindWorkflow, targetIdx: 2})
 }
 
 func TestNewAnalyzerMetadata(t *testing.T) {

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `//nolint:temporalcheck` works with `nolintlint`. The analyzers no longer drop
+  suppressed findings themselves; they report every finding and golangci-lint's nolint
+  processor filters by the plugin name, as for any linter. Before, golangci-lint never
+  saw a suppressed finding, so `nolintlint` with `allow-unused: false` reported every
+  `//nolint:temporalcheck` as unused and `--fix` deleted it, after which the finding
+  came back. Which lines a directive covers is unchanged (golangci-lint's rule, which
+  v0.3.0 already matched). `registration` `require-complete` still reads directives for
+  one thing: its suggested fix leaves out what a silenced registration's workflow
+  executes and rides on a diagnostic that is kept. Standalone runs outside
+  golangci-lint (`singlechecker`, `analysistest`) now report `//nolint`ed findings.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added

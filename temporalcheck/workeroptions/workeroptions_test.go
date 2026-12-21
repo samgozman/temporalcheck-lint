@@ -41,18 +41,3 @@ func TestWorkerOptions_Disabled(t *testing.T) {
 	a := workeroptions.NewAnalyzer(workeroptions.Settings{Disabled: true})
 	analysistest.Run(t, analysistest.TestData(), a, "workeroptionsfixtures/disabled")
 }
-
-// TestWorkerOptions_Nolint: a //nolint directive naming temporalcheck (or all, or
-// bare) on the offending value's line suppresses its diagnostic; a directive
-// naming only other linters, or the analyzer name, does not.
-func TestWorkerOptions_Nolint(t *testing.T) {
-	a := workeroptions.NewAnalyzer(workeroptions.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "workeroptionsfixtures/nolint")
-}
-
-// TestWorkerOptions_NolintFile: a //nolint directive before the package clause
-// suppresses every diagnostic in the file.
-func TestWorkerOptions_NolintFile(t *testing.T) {
-	a := workeroptions.NewAnalyzer(workeroptions.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "workeroptionsfixtures/nolintfile")
-}

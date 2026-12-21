@@ -2,7 +2,6 @@ package optionscontext
 
 import (
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/ctxflow"
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -58,20 +57,13 @@ var assignTargets = ctxflow.AssignTargets
 // conflicting options kind with no matching one in sight. It is deliberately
 // silent on absence: an untracked or empty context (a bare parameter, an opaque
 // reassignment) is left alone, and so is a context derived inline in the call.
-func checkConflict(pass *analysis.Pass, nl nolint.Info, ex ctxflow.Exec) {
+func checkConflict(pass *analysis.Pass, ex ctxflow.Exec) {
 	if !ex.Known || ex.Inline {
 		return
 	}
 	needed := kind(ex.Kind)
 	if kindSet(ex.Ctx.Set).has(needed) {
 		return // the correct helper appears in the visible chain
-	}
-
-	// Honor //nolint ourselves so suppression works the same way in
-	// standalone/analysistest runs, not only under golangci-lint. Checked after
-	// confirming a real conflict, so unrelated calls cost nothing.
-	if nl.SuppressesAt(pass.Fset, ex.Call.Lparen) {
-		return
 	}
 
 	// Seen contradiction: the context carries a conflicting helper and the matching

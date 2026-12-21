@@ -31,9 +31,6 @@ func Boot(c client.Client) {
 	// New call site only, so this is left alone.
 	_ = worker.Options{}
 
-	// A //nolint on the call line suppresses the require-options diagnostic.
-	_ = worker.New(c, "q", worker.Options{}) //nolint:temporalcheck // SDK defaults are fine for this worker
-
 	// A selector call that is not worker.New, and a non-selector (builtin) call:
 	// both ignored by the require-options dispatch.
 	c.Close()

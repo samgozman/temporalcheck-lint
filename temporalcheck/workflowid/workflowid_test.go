@@ -51,14 +51,3 @@ func TestDefaultOff(t *testing.T) {
 func TestTestFiles(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), workflowid.NewAnalyzer(workflowid.Settings{Enabled: true}), "workflowidfixtures/testfiles")
 }
-
-// TestNolint: a //nolint:temporalcheck on the value's line silences that
-// diagnostic only.
-func TestNolint(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), workflowid.NewAnalyzer(workflowid.Settings{Enabled: true}), "workflowidfixtures/nolint")
-}
-
-// TestNolintFile: a directive before the package clause silences the file.
-func TestNolintFile(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), workflowid.NewAnalyzer(workflowid.Settings{Enabled: true}), "workflowidfixtures/nolintfile")
-}

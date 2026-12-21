@@ -57,10 +57,6 @@ Below, `<name>` is the new analyzer.
    once in `NewAnalyzer`; if it fails, keep the error and return it from `run`
    (as sensitiveargs does) so a bad pattern fails the lint run visibly.
 3. Reuse the shared packages instead of copying:
-   - `internal/nolint`: `nolint.Collect(pass.Fset, file)` once per file, then
-     `info.Suppresses(pass.Fset, node)` on the node you report at, after you
-     have confirmed it is a real match. golangci-lint knows the whole plugin as
-     `temporalcheck`, so that is the name a directive uses.
    - `internal/temporalsdk`: package-path constants and the matchers (`Named`,
      `IsReceiver`, `IsWorkflowContext`, `Deref`). Resolve callees through
      `pass.TypesInfo.Uses` so aliased imports match. If the SDK package you
@@ -122,8 +118,6 @@ Under `temporalcheck/<name>/testdata/`, one package per scenario, with
 - `flagged`: every shape that must be reported;
 - `benign`: look-alikes that must not be;
 - `disabled` (or the default-off case for an opt-in rule);
-- `nolint` (a directive on the line silences only that line) and `nolintfile`
-  (a directive before the package clause);
 - edge cases from real code, rewritten generically.
 
 Add a `Test<Name>_<Scenario>` per settings combination, each with a comment
@@ -163,6 +157,11 @@ expression `error.Error`). Keep those and add the fixture that reaches them.
 
 ## 7. Diagnostics under golangci-lint
 
+- Report every finding; never read `//nolint` to drop one. golangci-lint
+  filters plugin diagnostics by the plugin name (`temporalcheck`) and tracks
+  which directives it used. Suppressing in the analyzer hides the finding from
+  it, so `nolintlint` reports the directive unused and `--fix` deletes it.
+  `analysistest` filters nothing, so no `nolint` fixture is needed.
 - golangci-lint keeps one issue per line by default (`uniq-by-line`). Report
   one diagnostic per node, listing everything found there.
 - It turns `Related` information into separate issues. Put the other location

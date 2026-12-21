@@ -5,7 +5,6 @@ import (
 	"go/constant"
 	"go/types"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
 )
@@ -37,7 +36,7 @@ var concurrencyFields = []string{
 // checkPanic reports each workflow-task field a worker.Options literal sets to a
 // constant 1 -- a guaranteed worker-boot panic. The diagnostic anchors on the
 // offending value expression, not the literal.
-func (c *checker) checkPanic(pass *analysis.Pass, nolint nolint.Info, lit *ast.CompositeLit) {
+func (c *checker) checkPanic(pass *analysis.Pass, lit *ast.CompositeLit) {
 	if !isWorkerOptions(pass.TypesInfo.TypeOf(lit)) {
 		return
 	}
@@ -46,12 +45,6 @@ func (c *checker) checkPanic(pass *analysis.Pass, nolint nolint.Info, lit *ast.C
 	for _, name := range panicFields {
 		val, ok := fields[name]
 		if !ok || !constEqualsOne(pass, val) {
-			continue
-		}
-		// Honor //nolint ourselves so suppression works the same way in
-		// standalone/analysistest runs, not only under golangci-lint. Checked after
-		// confirming this value is flagged, so unrelated values cost nothing.
-		if nolint.Suppresses(pass.Fset, val) {
 			continue
 		}
 		pass.Reportf(val.Pos(),
@@ -64,7 +57,7 @@ func (c *checker) checkPanic(pass *analysis.Pass, nolint nolint.Info, lit *ast.C
 // literal sets none of the five concurrency limits -- the worker then runs on the
 // SDK defaults. Only the literal passed directly to worker.New is inspected; a
 // variable argument is skipped since its fields aren't visible at the call site.
-func (c *checker) checkRequireOptions(pass *analysis.Pass, nolint nolint.Info, call *ast.CallExpr) {
+func (c *checker) checkRequireOptions(pass *analysis.Pass, call *ast.CallExpr) {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
 		return
@@ -93,9 +86,6 @@ func (c *checker) checkRequireOptions(pass *analysis.Pass, nolint nolint.Info, c
 		}
 	}
 
-	if nolint.Suppresses(pass.Fset, lit) {
-		return
-	}
 	pass.Reportf(lit.Pos(),
 		"worker.New: worker.Options sets no concurrency limits, so the worker runs on the SDK defaults (1k executions, 100k/s) that can overload a self-hosted cluster; set MaxConcurrent* limits (%s)",
 		tagRequireOptions)

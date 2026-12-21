@@ -6,7 +6,6 @@ package activitytimeout
 import (
 	"go/ast"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -43,10 +42,9 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	for _, file := range pass.Files {
-		nolint := nolint.Collect(pass.Fset, file)
 		ast.Inspect(file, func(n ast.Node) bool {
 			if lit, ok := n.(*ast.CompositeLit); ok {
-				c.checkLiteral(pass, nolint, lit)
+				c.checkLiteral(pass, lit)
 			}
 			return true
 		})
@@ -55,7 +53,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 }
 
 // checkLiteral reports an ActivityOptions/LocalActivityOptions literal with no required timeout.
-func (c *checker) checkLiteral(pass *analysis.Pass, nolint nolint.Info, lit *ast.CompositeLit) {
+func (c *checker) checkLiteral(pass *analysis.Pass, lit *ast.CompositeLit) {
 	// Resolve via the type system so aliased imports match.
 	name, ok := optionTypeName(pass.TypesInfo.TypeOf(lit))
 	if !ok {
@@ -68,11 +66,8 @@ func (c *checker) checkLiteral(pass *analysis.Pass, nolint nolint.Info, lit *ast
 		return
 	}
 
-	// The two reports are mutually exclusive, so one //nolint suppresses whichever fires.
+	// The two reports are mutually exclusive: a literal gets at most one.
 	if !hasRequiredTimeout(fields) {
-		if nolint.Suppresses(pass.Fset, lit) {
-			return
-		}
 		pass.Reportf(lit.Pos(),
 			"%s sets no required timeout: set StartToCloseTimeout or ScheduleToCloseTimeout, or the activity is rejected at run time (%s)",
 			name, tagRequiredTimeout)
@@ -80,9 +75,6 @@ func (c *checker) checkLiteral(pass *analysis.Pass, nolint nolint.Info, lit *ast
 	}
 
 	if c.requireStartToClose && scheduleToCloseOnly(fields) {
-		if nolint.Suppresses(pass.Fset, lit) {
-			return
-		}
 		pass.Reportf(lit.Pos(),
 			"%s sets ScheduleToCloseTimeout but not StartToCloseTimeout: bound each attempt with StartToCloseTimeout (%s)",
 			name, tagRequireStartToClose)

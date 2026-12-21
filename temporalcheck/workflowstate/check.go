@@ -5,7 +5,6 @@ import (
 	"go/token"
 	"go/types"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -13,7 +12,7 @@ import (
 // lexically nested in it, since those run as part of the same workflow execution
 // -- and reports every assignment or ++/-- whose root object is a package-level
 // variable.
-func (c *checker) reportMutations(pass *analysis.Pass, nolint nolint.Info, body *ast.BlockStmt) {
+func (c *checker) reportMutations(pass *analysis.Pass, body *ast.BlockStmt) {
 	ast.Inspect(body, func(n ast.Node) bool {
 		switch s := n.(type) {
 		case *ast.AssignStmt:
@@ -23,27 +22,20 @@ func (c *checker) reportMutations(pass *analysis.Pass, nolint nolint.Info, body 
 				return true
 			}
 			for _, lhs := range s.Lhs {
-				c.checkTarget(pass, nolint, s, lhs)
+				c.checkTarget(pass, lhs)
 			}
 		case *ast.IncDecStmt:
-			c.checkTarget(pass, nolint, s, s.X)
+			c.checkTarget(pass, s.X)
 		}
 		return true
 	})
 }
 
 // checkTarget reports a mutation when target's root object is a package-level
-// variable. stmt is the enclosing statement, used for diagnostic position and
-// //nolint suppression so a directive on that line works.
-func (c *checker) checkTarget(pass *analysis.Pass, nolint nolint.Info, stmt ast.Node, target ast.Expr) {
+// variable.
+func (c *checker) checkTarget(pass *analysis.Pass, target ast.Expr) {
 	v := rootVar(pass, target)
 	if v == nil || !isPackageVar(v) {
-		return
-	}
-	// Honor //nolint ourselves so suppression works the same way in
-	// standalone/analysistest runs, not only under golangci-lint. Checked after
-	// confirming a real mutation, so unrelated statements cost nothing.
-	if nolint.SuppressesAt(pass.Fset, target.Pos()) {
 		return
 	}
 	pass.Reportf(target.Pos(),

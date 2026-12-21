@@ -42,18 +42,3 @@ func TestActivityTimeout_Disabled(t *testing.T) {
 	a := activitytimeout.NewAnalyzer(activitytimeout.Settings{Disabled: true})
 	analysistest.Run(t, analysistest.TestData(), a, "activitytimeoutfixtures/disabled")
 }
-
-// TestActivityTimeout_Nolint: a //nolint directive naming temporalcheck (or all,
-// or bare) on the literal's line suppresses its diagnostic; a directive naming
-// only other linters, or the analyzer name, does not.
-func TestActivityTimeout_Nolint(t *testing.T) {
-	a := activitytimeout.NewAnalyzer(activitytimeout.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "activitytimeoutfixtures/nolint")
-}
-
-// TestActivityTimeout_NolintFile: a //nolint directive before the package clause
-// suppresses every diagnostic in the file.
-func TestActivityTimeout_NolintFile(t *testing.T) {
-	a := activitytimeout.NewAnalyzer(activitytimeout.Settings{})
-	analysistest.Run(t, analysistest.TestData(), a, "activitytimeoutfixtures/nolintfile")
-}

@@ -7,7 +7,6 @@ import (
 	"go/ast"
 	"go/token"
 
-	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/nolint"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -39,18 +38,17 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	for _, file := range pass.Files {
-		nolint := nolint.Collect(pass.Fset, file)
 		ast.Inspect(file, func(n ast.Node) bool {
 			switch s := n.(type) {
 			case *ast.ExprStmt:
 				if call, ok := s.X.(*ast.CallExpr); ok {
-					c.checkDiscarded(pass, nolint, call)
+					c.checkDiscarded(pass, call)
 				}
 			case *ast.AssignStmt:
 				// _ = workflow.NewContinueAsNewError(...): single blank assignment discards the result.
 				if s.Tok == token.ASSIGN && len(s.Lhs) == 1 && len(s.Rhs) == 1 && isBlank(s.Lhs[0]) {
 					if call, ok := s.Rhs[0].(*ast.CallExpr); ok {
-						c.checkDiscarded(pass, nolint, call)
+						c.checkDiscarded(pass, call)
 					}
 				}
 			}
