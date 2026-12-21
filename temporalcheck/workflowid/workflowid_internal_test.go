@@ -62,3 +62,32 @@ func TestFuncName(t *testing.T) {
 		}
 	}
 }
+
+// TestCoarseLayout pins which layouts count as a deliberate bucket: no
+// component finer than the hour, as the time package itself tokenizes them.
+func TestCoarseLayout(t *testing.T) {
+	tests := []struct {
+		layout string
+		want   bool
+	}{
+		{"2006-01-02", true},
+		{"2006", true},
+		{"20060102", true},
+		{"2006-01-02T15", true},       // the hour verb 15 contains a 5
+		{"Jan _2 2006 3PM MST", true}, // hour, AM/PM and zone are not finer
+		{"Monday 002 -07:00", true},   // weekday, day of year, zone offset
+		{"report", true},              // no time component at all
+		{"2006-01-02T15:04", false},   // minute
+		{"15:04:05", false},           // second
+		{"2006-01-02 05", false},      // a literal 05 is the second verb
+		{"v4-2006", false},            // a literal 4 is the minute verb
+		{"20060102.000", false},       // fraction
+		{"20060102.999999999", false}, // trimmed fraction
+		{"2006-01-02T15:04:05Z07:00", false},
+	}
+	for _, tt := range tests {
+		if got := coarseLayout(tt.layout); got != tt.want {
+			t.Errorf("coarseLayout(%q) = %v, want %v", tt.layout, got, tt.want)
+		}
+	}
+}

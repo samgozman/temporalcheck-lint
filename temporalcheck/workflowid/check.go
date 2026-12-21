@@ -2,8 +2,10 @@ package workflowid
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"go/types"
+	"time"
 
 	"github.com/samgozman/temporalcheck-lint/temporalcheck/internal/temporalsdk"
 	"golang.org/x/tools/go/analysis"
@@ -105,10 +107,69 @@ var stringFuncs = map[string]bool{
 }
 
 // calendarFields are time.Time accessors coarse enough to be a deliberate
-// bucket (one run per year, day or hour) rather than a per-call value.
+// bucket (one run per year, day or hour) rather than a per-call value. See
+// bucket for the layouts and durations that count too.
 var calendarFields = map[string]bool{
 	"Year": true, "Month": true, "Day": true, "YearDay": true, "ISOWeek": true,
 	"Weekday": true, "Hour": true, "Location": true,
+}
+
+// bucketKind says whether a time.Time method keeps only a deliberate,
+// coarse bucket of the time it is called on.
+type bucketKind int
+
+const (
+	notBucketed    bucketKind = iota
+	bucketed                  // the result is the bucket
+	bucketedBuffer            // the result is the bucket appended to args[0]
+)
+
+// bucket classifies a call of the time.Time method name with args (the
+// receiver excluded): a coarse calendar field; Format or AppendFormat with a
+// constant layout that has no component finer than the hour
+// ("2006-01-02", time.DateOnly); Truncate or Round to a constant duration of
+// at least an hour. A layout or duration that isn't constant is not a bucket.
+func (t *trace) bucket(name string, args []ast.Expr) bucketKind {
+	// Every method matched below takes the argument read, so args[i] exists.
+	constArg := func(i int) constant.Value { return t.pass.TypesInfo.Types[args[i]].Value }
+	switch name {
+	case "Format", "AppendFormat":
+		i, kind := 0, bucketed
+		if name == "AppendFormat" {
+			i, kind = 1, bucketedBuffer
+		}
+		if v := constArg(i); v != nil && v.Kind() == constant.String && coarseLayout(constant.StringVal(v)) {
+			return kind
+		}
+	case "Truncate", "Round":
+		if v := constArg(0); v != nil && v.Kind() == constant.Int {
+			if d, exact := constant.Int64Val(v); exact && d >= int64(time.Hour) {
+				return bucketed
+			}
+		}
+	default:
+		if calendarFields[name] {
+			return bucketed
+		}
+	}
+	return notBucketed
+}
+
+// coarseLayout reports whether a time layout has no minute, second or
+// fractional-second component. Rather than re-implementing the layout
+// tokenizer, it asks the time package: two times that differ only below the
+// hour must format identically. A literal digit the tokenizer reads as a
+// minute or second verb ("v4-2006") makes the layout fine-grained, which
+// keeps the call reported.
+func coarseLayout(layout string) bool {
+	base := time.Date(2009, time.November, 10, 23, 0, 0, 0, time.UTC)
+	want := base.Format(layout)
+	for _, d := range []time.Duration{59 * time.Minute, 59 * time.Second, 999999999} {
+		if base.Add(d).Format(layout) != want {
+			return false
+		}
+	}
+	return true
 }
 
 // trace follows one ID value back to a source.
@@ -176,10 +237,22 @@ func (t *trace) callSource(call *ast.CallExpr) (string, string) {
 			// to do with its struct. A method expression (uuid.UUID.String(x))
 			// takes the receiver as its first argument.
 			fn, isMethod := sel.Obj().(*types.Func)
-			switch {
-			case !isMethod, t.field.calendarBucket && temporalsdk.IsReceiver(fn, timePkg, "Time") && calendarFields[fn.Name()]:
+			if !isMethod {
 				return "", ""
-			case sel.Kind() == types.MethodExpr:
+			}
+			args := call.Args
+			if sel.Kind() == types.MethodExpr {
+				args = args[1:]
+			}
+			if t.field.calendarBucket && temporalsdk.IsReceiver(fn, timePkg, "Time") {
+				switch t.bucket(fn.Name(), args) {
+				case bucketed:
+					return "", ""
+				case bucketedBuffer: // AppendFormat keeps whatever its buffer holds
+					return t.source(args[0])
+				}
+			}
+			if sel.Kind() == types.MethodExpr {
 				return t.first(call.Args...)
 			}
 			return t.source(fun.X)

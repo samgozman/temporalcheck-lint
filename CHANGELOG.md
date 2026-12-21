@@ -19,6 +19,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one thing: its suggested fix leaves out what a silenced registration's workflow
   executes and rides on a diagnostic that is kept. Standalone runs outside
   golangci-lint (`singlechecker`, `analysistest`) now report `//nolint`ed findings.
+- `workflowid`: a start ID built from a date or hour bucket is no longer reported.
+  `Format`/`AppendFormat` with a constant layout that has no minute, second or
+  fractional-second component (`"report-" + time.Now().Format("2006-01-02")`,
+  `time.DateOnly`), and `Truncate`/`Round` to a constant duration of at least an hour
+  (`time.Now().Truncate(24 * time.Hour)`), dedupe once per day or hour on purpose,
+  like the calendar fields v0.3.0 already accepted. False-positive guards (kept
+  reporting): the layout is classified by the `time` package itself (two times that
+  differ only below the hour must format the same), so a literal digit Go reads as a
+  minute or second verb counts as fine-grained; non-constant layouts and durations,
+  sub-hour durations, `AppendFormat` onto a buffer that is itself random, and child
+  workflow IDs (which must not change on replay) are still reported.
 
 ## [0.3.0] - 2026-12-19
 
@@ -344,3 +355,4 @@ Initial proof of concept.
   `With*Options`, `Future`/`ChildWorkflowFuture`/`EncodedValue` `.Get`,
   `worker.New`/`worker.Options`, and the `workflow.Go`/`Await`/`NewSelector`/
   `Selector` coroutine entry points signatures.
+
