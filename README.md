@@ -369,27 +369,37 @@ Keep the golangci-lint version pinned the same in `.custom-gcl.yml` and your CI.
 
 ### Go toolchain
 
-Build and run the custom binary with one Go toolchain that both your project and
-the pinned golangci-lint release support. A binary built with a Go older than your
-`go.mod` fails with `file requires newer Go version` (or `the Go language version
-(go1.26) used to build golangci-lint is lower than the targeted Go version`), and a
-golangci-lint release older than the Go running it can fail to read its export data
-(`export data version 5 is greater than maximum supported version 4`). Pin the
-toolchain to your `go.mod` (use its `toolchain` line if it has one; `GOTOOLCHAIN`
-needs a full version such as `1.25.0`), let `+auto` pick a newer Go when
-golangci-lint needs one to build, and rebuild when `go.mod` changes:
+Build and lint with the same Go toolchain. A custom binary can only load code
+and a standard library no newer than the Go it was built with. Otherwise it
+fails with `file requires newer Go version`, "the Go language version used to
+build golangci-lint is lower than the targeted Go version", or a `typecheck`
+error inside the standard library. A `golangci-lint` already on `PATH` was
+built with whatever Go its installer had, which is how this usually happens.
+So fetch golangci-lint at the version `.custom-gcl.yml` pins through `go run`,
+which compiles it with your current Go and needs no global install:
 
 ```make
-GO_VERSION  := $(shell awk '/^go / {print $$2}' go.mod)
+# golangci-lint version from .custom-gcl.yml; built by the same Go you lint with.
 GCL_VERSION := $(shell awk '/^version:/ {print $$2}' .custom-gcl.yml)
-export GOTOOLCHAIN := go$(GO_VERSION)+auto
 
 bin/custom-gcl: .custom-gcl.yml go.mod
 	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GCL_VERSION) custom
 
+.PHONY: lint
 lint: bin/custom-gcl
 	./bin/custom-gcl run
 ```
+
+If your local Go is older than your `go.mod`, set
+`GOTOOLCHAIN=go<go.mod version>+auto` (a full version such as `go1.25.0+auto`;
+use the `toolchain` line if `go.mod` has one) for both the build and the run,
+never for the build alone. A binary built with one Go and run against a newer
+Go's standard library fails the same way. `go.mod` is a prerequisite so a Go
+bump rebuilds the binary.
+
+A golangci-lint release older than the Go running it can also fail to read its
+export data (`export data version 5 is greater than maximum supported version 4`),
+so keep the pinned golangci-lint version current.
 
 After rebuilding, run `./bin/custom-gcl cache clean` before comparing results.
 
