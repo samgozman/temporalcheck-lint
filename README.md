@@ -119,7 +119,11 @@ is clean (see the [full configuration reference](#install) and each analyzer's R
   Temporal deduplicates starts by workflow ID, so a retried start with such an ID runs
   the same work twice, and a child ID like that fails the parent's replay. Off by
   default because some starts want a fresh run every time; `allow-in` names the
-  functions where that is intended.
+  functions where that is intended. A date or hour bucket (`Format("2006-01-02")`,
+  `Truncate(24 * time.Hour)`) is deliberate and not reported. Caveat: a workflow that
+  keys external state (a cache, object storage) on its own workflow ID without the
+  run ID picks up an old run's state when the same ID runs again; use `allow-in`
+  there, or put the run ID in the external key.
 - **[`heartbeat`](temporalcheck/heartbeat)** — flags a `workflow.ExecuteActivity` whose
   options set `HeartbeatTimeout` when the activity never calls `activity.RecordHeartbeat`,
   directly or through what it calls (across packages, through facts): the timeout then
@@ -362,6 +366,49 @@ for a working example:
 ```
 
 Keep the golangci-lint version pinned the same in `.custom-gcl.yml` and your CI.
+
+### Go toolchain
+
+Build and run the custom binary with one Go toolchain that both your project and
+the pinned golangci-lint release support. A binary built with a Go older than your
+`go.mod` fails with `file requires newer Go version` (or `the Go language version
+(go1.26) used to build golangci-lint is lower than the targeted Go version`), and a
+golangci-lint release older than the Go running it can fail to read its export data
+(`export data version 5 is greater than maximum supported version 4`). Pin the
+toolchain to your `go.mod` (use its `toolchain` line if it has one; `GOTOOLCHAIN`
+needs a full version such as `1.25.0`), let `+auto` pick a newer Go when
+golangci-lint needs one to build, and rebuild when `go.mod` changes:
+
+```make
+GO_VERSION  := $(shell awk '/^go / {print $$2}' go.mod)
+GCL_VERSION := $(shell awk '/^version:/ {print $$2}' .custom-gcl.yml)
+export GOTOOLCHAIN := go$(GO_VERSION)+auto
+
+bin/custom-gcl: .custom-gcl.yml go.mod
+	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GCL_VERSION) custom
+
+lint: bin/custom-gcl
+	./bin/custom-gcl run
+```
+
+After rebuilding, run `./bin/custom-gcl cache clean` before comparing results.
+
+### First runs
+
+golangci-lint caps the issues it prints (3 per identical message, 50 per linter by
+default). To size a rollout, measure with the caps off:
+
+```bash
+./bin/custom-gcl run --max-same-issues=0 --max-issues-per-linter=0 ./...
+```
+
+### Whole-tree checks
+
+`registration` `require-complete` (and the cross-package parts of `registration`
+and `heartbeat`) work through analysis facts: a finding sits on an unchanged line
+(a worker's `RegisterWorkflow`) when the cause is in another package. A pre-commit
+hook with `--new-from-rev`/`--new-from-patch` or `new: true` misses it. Run the full
+tree in CI, and keep the filtered run for fast local feedback only.
 
 ## Development
 

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- README: a `workflowid` caveat. A deterministic ID is wrong when the workflow keys
+  external state (a cache, object storage) on its own workflow ID without the run ID,
+  since a later run with the same ID picks up the old run's state; use `allow-in`
+  there, or include the run ID in the external key.
+- README: rollout notes. Build and run the custom binary with one Go toolchain
+  (`GOTOOLCHAIN=go<go.mod version>+auto`, a `Makefile` snippet, and the errors a
+  mismatch produces); measure first runs with `--max-same-issues=0
+  --max-issues-per-linter=0`; `registration` `require-complete` and the other
+  fact-based checks need a whole-tree run, which a `--new-from-rev` pre-commit hook
+  does not give.
+
 ### Fixed
 
 - `//nolint:temporalcheck` works with `nolintlint`. The analyzers no longer drop
