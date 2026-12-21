@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fact-based checks need a whole-tree run, which a `--new-from-rev` pre-commit hook
   does not give.
 
+### Changed
+
+- Build: golangci-lint is pinned to v2.15.0 (was v2.12.2) in `.custom-gcl.yml`, CI and
+  the README snippets. v2.15.0 reads Go 1.27 export data, so the custom binary builds
+  and runs under current Go without pinning an older toolchain.
+
 ### Fixed
 
 - `//nolint:temporalcheck` works with `nolintlint`. The analyzers no longer drop

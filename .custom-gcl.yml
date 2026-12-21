@@ -1,7 +1,7 @@
 # Used by `golangci-lint custom` to build a golangci-lint binary that
 # includes this plugin. Run from the repo root once you've cloned this
 # project locally (or pin a released tag, see below).
-version: v2.12.2
+version: v2.15.0
 name: custom-gcl
 destination: ./bin
 

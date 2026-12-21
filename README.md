@@ -178,7 +178,7 @@ Module plugins are compiled into golangci-lint itself; see the [Module Plugin Sy
 1. Add `.custom-gcl.yml` to your project:
 
    ```yaml
-   version: v2.12.2
+   version: v2.15.0
    name: custom-gcl
    destination: ./bin
    plugins:
@@ -356,7 +356,7 @@ for a working example:
 - name: Install golangci-lint
   run: |
     curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh \
-      | sh -s -- -b "$(go env GOPATH)/bin" v2.12.2
+      | sh -s -- -b "$(go env GOPATH)/bin" v2.15.0
 
 - name: Build the custom binary
   run: golangci-lint custom   # reads .custom-gcl.yml

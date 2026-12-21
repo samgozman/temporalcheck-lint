@@ -85,7 +85,7 @@ func multi(
 }
 
 // TestSuppressesLines pins golangci-lint's own rule, measured against
-// golangci-lint v2.12.2: a directive covers its line, and a directive alone on
+// golangci-lint v2.12.2 and v2.15.0: a directive covers its line, and a directive alone on
 // the line above a node starting in the same column covers that node. A
 // directive inside a multi-line call (an argument line, the closing line)
 // covers that line only, never the call around it.
