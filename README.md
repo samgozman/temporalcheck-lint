@@ -184,7 +184,7 @@ Module plugins are compiled into golangci-lint itself; see the [Module Plugin Sy
    plugins:
      - module: github.com/samgozman/temporalcheck-lint
        import: github.com/samgozman/temporalcheck-lint/temporalcheck
-       version: v0.3.0
+       version: v0.3.1
    ```
 
 2. Build the custom binary:

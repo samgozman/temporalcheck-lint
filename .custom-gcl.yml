@@ -17,4 +17,4 @@ plugins:
   # Release builds: fetch the plugin from a tagged release on GitHub.
   # - module: 'github.com/samgozman/temporalcheck-lint'
   #   import: 'github.com/samgozman/temporalcheck-lint/temporalcheck'
-  #   version: v0.3.0
+  #   version: v0.3.1
